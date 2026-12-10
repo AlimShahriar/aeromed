@@ -2,9 +2,12 @@
 import express from 'express'
 import cors from 'cors'
 import dotenv from 'dotenv'
+
 import authRoutes from './routes/authRoutes.js'
-import connectDB from './config/database.js'
 import medicineRoutes from './routes/medicineRoutes.js'
+import orderRoutes from './routes/orderRoutes.js'
+
+import connectDB from './config/database.js'
 
 dotenv.config()
 
@@ -31,6 +34,7 @@ app.get('/api/health', (req, res) => {
 // API routes
 app.use('/api/medicines', medicineRoutes)
 app.use('/api/auth', authRoutes)
+app.use('/api/orders', orderRoutes)
 
 // Start server after database connection
 const startServer = async () => {
