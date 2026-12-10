@@ -8,18 +8,20 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { getMedicines } from '../services/medicineService'
+import { useCart } from '../context/CartContext'
 
 const LIMIT = 20
 
 function Medicines() {
   const [medicines, setMedicines] = useState([])
   const [search, setSearch] = useState('')
-  const [cart, setCart] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [page, setPage] = useState(0)
   const [total, setTotal] = useState(0)
   const [retry, setRetry] = useState(0)
+
+  const { addToCart, cartCount } = useCart()
 
   // Fetch medicines
   useEffect(() => {
@@ -63,34 +65,13 @@ function Medicines() {
     setPage(0)
   }
 
-  function addToCart(medicine) {
-    if (medicine.stockQuantity <= 0) return
+  function handleAddToCart(medicine) {
+    const added = addToCart(medicine)
 
-    setCart((currentCart) => {
-      const existing = currentCart.find(
-        (item) => item._id === medicine._id
-      )
-
-      if (existing) {
-        if (existing.quantity >= medicine.stockQuantity) {
-          return currentCart
-        }
-
-        return currentCart.map((item) =>
-          item._id === medicine._id
-            ? { ...item, quantity: item.quantity + 1 }
-            : item
-        )
-      }
-
-      return [...currentCart, { ...medicine, quantity: 1 }]
-    })
+    if (!added) {
+      alert('Unable to add this medicine. Check its price and stock.')
+    }
   }
-
-  const cartCount = cart.reduce(
-    (total, item) => total + item.quantity,
-    0
-  )
 
   const totalPages = Math.ceil(total / LIMIT)
 
@@ -107,12 +88,15 @@ function Medicines() {
             Dashboard
           </Link>
 
-          <div className="flex items-center gap-2 text-blue-600">
+          <Link
+            to="/cart"
+            className="flex items-center gap-2 text-blue-600 hover:text-blue-700"
+          >
             <ShoppingCart size={20} />
             <span className="font-semibold">
               Cart ({cartCount})
             </span>
-          </div>
+          </Link>
         </div>
       </header>
 
@@ -189,7 +173,9 @@ function Medicines() {
           <>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {medicines.map((medicine) => {
-                const inStock = medicine.stockQuantity > 0
+                const inStock =
+                  medicine.stockQuantity > 0 &&
+                  medicine.price != null
 
                 return (
                   <div
@@ -209,7 +195,11 @@ function Medicines() {
                             : 'text-red-600 bg-red-50'
                         }`}
                       >
-                        {inStock ? 'Available' : 'Out of stock'}
+                        {inStock
+                          ? 'Available'
+                          : medicine.price == null
+                            ? 'Price unavailable'
+                            : 'Out of stock'}
                       </span>
                     </div>
 
@@ -255,12 +245,16 @@ function Medicines() {
                       </p>
 
                       <button
-                        onClick={() => addToCart(medicine)}
+                        onClick={() => handleAddToCart(medicine)}
                         disabled={!inStock}
                         className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2.5 rounded-lg text-sm font-semibold hover:bg-blue-700 transition disabled:bg-slate-300 disabled:cursor-not-allowed"
                       >
                         <ShoppingCart size={16} />
-                        Add
+                        {medicine.price == null
+                          ? 'Price unavailable'
+                          : medicine.stockQuantity <= 0
+                            ? 'Out of stock'
+                            : 'Add'}
                       </button>
                     </div>
                   </div>

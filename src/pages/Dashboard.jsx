@@ -1,4 +1,3 @@
-
 import { Link, useNavigate } from 'react-router-dom'
 import {
   Plane,
@@ -12,11 +11,15 @@ import {
   Clock,
   CheckCircle2,
   Truck,
+  ShieldCheck,
+  Boxes,
+  ClipboardList,
+  Settings,
 } from 'lucide-react'
 
 import { useAuth } from '../context/AuthContext'
 
-const stats = [
+const customerStats = [
   {
     label: 'Total Orders',
     value: '12',
@@ -41,6 +44,8 @@ function Dashboard() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
 
+  const isAdmin = user?.role === 'admin'
+
   const handleLogout = () => {
     logout()
     navigate('/login')
@@ -51,7 +56,7 @@ function Dashboard() {
     .map((part) => part[0])
     .join('')
     .slice(0, 2)
-    .toUpperCase() || 'C'
+    .toUpperCase() || 'U'
 
   return (
     <div className="min-h-screen bg-slate-50 flex">
@@ -69,10 +74,11 @@ function Dashboard() {
         </Link>
 
         <p className="text-xs font-semibold uppercase tracking-widest text-slate-500 mb-4">
-          Workspace
+          {isAdmin ? 'Administration' : 'Workspace'}
         </p>
 
         <nav className="space-y-2">
+
           <Link
             to="/dashboard"
             className="flex items-center gap-3 px-4 py-3 rounded-lg bg-blue-600 text-white"
@@ -89,29 +95,48 @@ function Dashboard() {
             Medicines
           </Link>
 
-          <a
-            href="#"
-            className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-slate-800 transition"
-          >
-            <Package size={19} />
-            My Orders
-          </a>
+          {isAdmin ? (
+            <>
+              <Link
+                to="/admin/inventory"
+                className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-slate-800 transition"
+              >
+                <Boxes size={19} />
+                Manage Inventory
+              </Link>
 
-          <a
-            href="#"
-            className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-slate-800 transition"
-          >
-            <MapPin size={19} />
-            Track Delivery
-          </a>
+              <Link
+                to="/admin/orders"
+                className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-slate-800 transition"
+              >
+                <ClipboardList size={19} />
+                Manage Orders
+              </Link>
 
-          <a
-            href="#"
-            className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-slate-800 transition"
-          >
-            <User size={19} />
-            My Profile
-          </a>
+              <div className="flex items-center gap-3 px-4 py-3 rounded-lg text-slate-500">
+                <Settings size={19} />
+                Settings
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center gap-3 px-4 py-3 rounded-lg text-slate-500">
+                <Package size={19} />
+                My Orders
+              </div>
+
+              <div className="flex items-center gap-3 px-4 py-3 rounded-lg text-slate-500">
+                <MapPin size={19} />
+                Track Delivery
+              </div>
+
+              <div className="flex items-center gap-3 px-4 py-3 rounded-lg text-slate-500">
+                <User size={19} />
+                My Profile
+              </div>
+            </>
+          )}
+
         </nav>
 
         <div className="mt-auto">
@@ -130,7 +155,9 @@ function Dashboard() {
 
         <header className="h-20 bg-white border-b border-slate-200 flex items-center justify-between px-6 md:px-10">
           <div>
-            <p className="text-sm text-slate-500">Customer Portal</p>
+            <p className="text-sm text-slate-500">
+              {isAdmin ? 'Administration Portal' : 'Customer Portal'}
+            </p>
             <h1 className="text-xl font-bold text-slate-900">
               Dashboard
             </h1>
@@ -139,10 +166,10 @@ function Dashboard() {
           <div className="flex items-center gap-3">
             <div className="text-right hidden sm:block">
               <p className="text-sm font-semibold text-slate-900">
-                {user?.name || 'Customer'}
+                {user?.name || 'User'}
               </p>
               <p className="text-xs text-slate-500">
-                Customer Account
+                {isAdmin ? 'Administrator' : 'Customer Account'}
               </p>
             </div>
 
@@ -157,105 +184,148 @@ function Dashboard() {
           {/* Welcome */}
           <div className="mb-8">
             <h2 className="text-2xl font-bold text-slate-900 mb-2">
-              Welcome back, {user?.name?.split(' ')[0] || 'Customer'}!
+              Welcome back, {user?.name?.split(' ')[0] || 'User'}!
             </h2>
+
             <p className="text-slate-500">
-              Manage your medicine orders and monitor your deliveries.
+              {isAdmin
+                ? 'Manage AeroMed operations, medicine inventory and customer orders.'
+                : 'Manage your medicine orders and monitor your deliveries.'}
             </p>
           </div>
 
-          {/* Stats */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mb-10">
-            {stats.map((stat) => {
-              const Icon = stat.icon
+          {isAdmin ? (
+            <>
+              {/* Admin Overview */}
+              <div className="bg-blue-50 border border-blue-100 rounded-xl p-6 mb-8 flex items-center gap-4">
+                <div className="bg-blue-100 text-blue-700 p-3 rounded-xl">
+                  <ShieldCheck size={28} />
+                </div>
 
-              return (
-                <div
-                  key={stat.label}
-                  className="bg-white border border-slate-200 rounded-xl p-6"
+                <div>
+                  <h3 className="font-bold text-slate-900">
+                    Administrator Access
+                  </h3>
+                  <p className="text-sm text-slate-600">
+                    You have administrative permissions for AeroMed.
+                  </p>
+                </div>
+              </div>
+
+              {/* Admin Actions */}
+              <h3 className="text-lg font-bold text-slate-900 mb-4">
+                Management
+              </h3>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-10">
+
+                <Link
+                  to="/admin/inventory"
+                  className="bg-blue-600 text-white rounded-xl p-6 flex items-center justify-between hover:bg-blue-700 transition"
                 >
-                  <div className="flex items-center justify-between mb-5">
-                    <p className="text-sm text-slate-500">
-                      {stat.label}
+                  <div>
+                    <Boxes size={27} className="mb-4" />
+                    <h4 className="text-lg font-bold mb-1">
+                      Manage Inventory
+                    </h4>
+                    <p className="text-sm text-blue-100">
+                      Set medicine prices and stock quantities.
                     </p>
-                    <div className={`p-2.5 rounded-lg ${stat.color}`}>
-                      <Icon size={20} />
+                  </div>
+                  <ArrowUpRight size={25} />
+                </Link>
+
+                <div className="bg-white border border-slate-200 rounded-xl p-6 flex items-center justify-between">
+                  <div>
+                    <ClipboardList size={27} className="text-blue-600 mb-4" />
+                    <h4 className="text-lg font-bold mb-1 text-slate-900">
+                      Manage Orders
+                    </h4>
+                    <p className="text-sm text-slate-500">
+                      Review and process customer orders.
+                    </p>
+                  </div>
+                  <ArrowUpRight size={25} className="text-slate-400" />
+                </div>
+
+              </div>
+            </>
+          ) : (
+            <>
+              {/* Customer Stats */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mb-10">
+                {customerStats.map((stat) => {
+                  const Icon = stat.icon
+
+                  return (
+                    <div
+                      key={stat.label}
+                      className="bg-white border border-slate-200 rounded-xl p-6"
+                    >
+                      <div className="flex items-center justify-between mb-5">
+                        <p className="text-sm text-slate-500">
+                          {stat.label}
+                        </p>
+                        <div className={`p-2.5 rounded-lg ${stat.color}`}>
+                          <Icon size={20} />
+                        </div>
+                      </div>
+
+                      <p className="text-3xl font-bold text-slate-900">
+                        {stat.value}
+                      </p>
                     </div>
+                  )
+                })}
+              </div>
+
+              {/* Customer Quick Actions */}
+              <div className="mb-10">
+                <h3 className="text-lg font-bold text-slate-900 mb-4">
+                  Quick Actions
+                </h3>
+
+                <Link
+                  to="/medicines"
+                  className="bg-blue-600 text-white rounded-xl p-6 flex items-center justify-between hover:bg-blue-700 transition"
+                >
+                  <div>
+                    <Pill size={25} className="mb-4" />
+                    <h4 className="text-lg font-bold mb-1">
+                      Browse Medicines
+                    </h4>
+                    <p className="text-sm text-blue-100">
+                      Find the medicines you need.
+                    </p>
+                  </div>
+                  <ArrowUpRight size={25} />
+                </Link>
+              </div>
+
+              {/* Recent Orders */}
+              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                <div className="p-6 border-b border-slate-200">
+                  <h3 className="text-lg font-bold text-slate-900">
+                    Recent Orders
+                  </h3>
+                </div>
+
+                <div className="p-10 text-center">
+                  <div className="w-14 h-14 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-4">
+                    <Clock size={25} className="text-slate-400" />
                   </div>
 
-                  <p className="text-3xl font-bold text-slate-900">
-                    {stat.value}
-                  </p>
-                </div>
-              )
-            })}
-          </div>
-
-          {/* Quick Actions */}
-          <div className="mb-10">
-            <h3 className="text-lg font-bold text-slate-900 mb-4">
-              Quick Actions
-            </h3>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-
-              <Link
-                to="/medicines"
-                className="bg-blue-600 text-white rounded-xl p-6 flex items-center justify-between hover:bg-blue-700 transition"
-              >
-                <div>
-                  <Pill size={25} className="mb-4" />
-                  <h4 className="text-lg font-bold mb-1">
-                    Browse Medicines
+                  <h4 className="font-semibold text-slate-900 mb-2">
+                    No orders yet
                   </h4>
-                  <p className="text-sm text-blue-100">
-                    Find the medicines you need.
-                  </p>
-                </div>
-                <ArrowUpRight size={25} />
-              </Link>
 
-              <div className="bg-white border border-slate-200 rounded-xl p-6 flex items-center justify-between">
-                <div>
-                  <MapPin size={25} className="text-blue-600 mb-4" />
-                  <h4 className="text-lg font-bold text-slate-900 mb-1">
-                    Track Your Delivery
-                  </h4>
                   <p className="text-sm text-slate-500">
-                    Monitor your active delivery.
+                    Your medicine orders will appear here.
                   </p>
                 </div>
-                <ArrowUpRight size={25} className="text-slate-400" />
               </div>
-
-            </div>
-          </div>
-
-          {/* Recent Orders */}
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-            <div className="p-6 border-b border-slate-200 flex items-center justify-between">
-              <h3 className="text-lg font-bold text-slate-900">
-                Recent Orders
-              </h3>
-              <button className="text-sm font-semibold text-blue-600">
-                View All
-              </button>
-            </div>
-
-            <div className="p-10 text-center">
-              <div className="w-14 h-14 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-4">
-                <Clock size={25} className="text-slate-400" />
-              </div>
-
-              <h4 className="font-semibold text-slate-900 mb-2">
-                No orders yet
-              </h4>
-
-              <p className="text-sm text-slate-500">
-                Your medicine orders will appear here.
-              </p>
-            </div>
-          </div>
+            </>
+          )}
 
         </div>
       </main>
