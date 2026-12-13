@@ -1,0 +1,130 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  customer
+  admin
+}
+
+enum OrderStatus {
+  pending
+  confirmed
+  preparing
+  dispatched
+  delivered
+  cancelled
+}
+
+enum PaymentMethod {
+  cash_on_delivery
+  online
+}
+
+enum PaymentStatus {
+  unpaid
+  paid
+  failed
+  refunded
+}
+
+model User {
+  id       String   @id @default(cuid())
+  name     String
+  email    String   @unique
+  phone    String
+  address  String
+  password String
+  role     UserRole @default(customer)
+
+  orders Order[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Medicine {
+  id           String @id @default(cuid())
+  name         String
+  genericName  String
+  strength     String @default("")
+  dosageForm   String @default("Other")
+  category     String @default("Uncategorized")
+  description  String @default("")
+  manufacturer String @default("Unknown manufacturer")
+
+  requiresPrescription Boolean?
+  price                Decimal? @db.Decimal(10, 2)
+  sourceMrp            Decimal? @db.Decimal(10, 2)
+
+  stockQuantity Int     @default(0)
+  isActive      Boolean @default(true)
+
+  source   String  @default("demo")
+  sourceId String? @unique
+
+  orderItems OrderItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([name])
+  @@index([genericName])
+  @@index([category])
+  @@index([manufacturer])
+  @@index([isActive])
+}
+
+model Order {
+  id          String @id @default(cuid())
+  orderNumber String @unique
+
+  customerId String
+  customer   User   @relation(fields: [customerId], references: [id], onDelete: Restrict)
+
+  items OrderItem[]
+
+  deliveryAddress String
+  subtotal        Decimal @db.Decimal(10, 2)
+  deliveryFee     Decimal @default(0) @db.Decimal(10, 2)
+  totalAmount     Decimal @db.Decimal(10, 2)
+
+  orderStatus   OrderStatus   @default(pending)
+  paymentMethod PaymentMethod @default(cash_on_delivery)
+  paymentStatus PaymentStatus @default(unpaid)
+
+  notes String @default("")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([customerId])
+  @@index([orderStatus])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id String @id @default(cuid())
+
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  medicineId String
+  medicine   Medicine @relation(fields: [medicineId], references: [id], onDelete: Restrict)
+
+  name        String
+  genericName String @default("")
+  strength    String @default("")
+
+  quantity  Int
+  unitPrice Decimal @db.Decimal(10, 2)
+  subtotal  Decimal @db.Decimal(10, 2)
+
+  @@index([orderId])
+  @@index([medicineId])
+}
