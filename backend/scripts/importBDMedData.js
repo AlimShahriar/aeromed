@@ -1,13 +1,8 @@
-
-import dotenv from 'dotenv'
-import fs from 'fs'
-import path from 'path'
-import { fileURLToPath } from 'url'
-
-import connectDB from '../config/database.js'
-import Medicine from '../models/Medicine.js'
-
-dotenv.config()
+import 'dotenv/config'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import prisma from '../config/prisma.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -17,155 +12,113 @@ const datasetPath = path.join(
   '../data/import/BDMedData/allopathic.json'
 )
 
-// Convert dataset prices such as "6.00 Tk" into numbers.
-// Missing or invalid prices become null.
-const parsePrice = (value) => {
+const BATCH_SIZE = 500
+
+function parsePrice(value) {
   if (!value) return null
 
   const match = String(value).match(/[\d.]+/)
-
   if (!match) return null
 
   const price = Number(match[0])
-
   return Number.isFinite(price) ? price : null
 }
 
-const importBDMedData = async () => {
+async function importBDMedData() {
   try {
-    // Connect to MongoDB
-    await connectDB()
-
-    // Read the dataset
     if (!fs.existsSync(datasetPath)) {
       throw new Error(`Dataset not found: ${datasetPath}`)
     }
 
-    const records = JSON.parse(
-      fs.readFileSync(datasetPath, 'utf8')
+    const records = JSON.parse(fs.readFileSync(datasetPath, 'utf8'))
+
+    const medicines = records.filter((record) =>
+      String(record['Use for'] || '').trim() === 'Human' &&
+      String(record['Brand Name'] || '').trim() !== '' &&
+      String(record['Generic Name'] || '').trim() !== ''
     )
 
-    console.log(`Total source records: ${records.length}`)
+    console.log('Source records:', records.length)
+    console.log('Eligible records:', medicines.length)
 
-    // Keep human-use medicines with valid brand and generic names
-    const medicines = records.filter((record) => {
-      return (
-        String(record['Use for'] || '').trim() === 'Human' &&
-        String(record['Brand Name'] || '').trim() !== '' &&
-        String(record['Generic Name'] || '').trim() !== ''
-      )
-    })
-
-    console.log(
-      `Eligible human-use records: ${medicines.length}`
-    )
-
-    // Prepare MongoDB upsert operations
-    const operations = medicines.map((record) => {
-      const sourceId = `BDMedData-${String(record.SL).trim()}`
-
-      const medicine = {
-        name: String(record['Brand Name']).trim(),
-
-        genericName: String(
-          record['Generic Name']
-        ).trim(),
-
-        strength: String(
-          record['Strength'] || ''
-        ).trim(),
-
-        dosageForm: String(
-          record['Dosage Description'] || 'Other'
-        ).trim(),
-
-        category: 'Uncategorized',
-
-        description: '',
-
-        manufacturer: String(
-          record['Name of the Pharmaceutical'] ||
-          'Unknown manufacturer'
-        ).trim(),
-
-        sourceMrp: parsePrice(
-          record['Retail Price(TK.)']
-        ),
-
-        source: 'BDMedData',
-
-        sourceId,
-      }
-
-      return {
-        updateOne: {
-          filter: { sourceId },
-
-          update: {
-            // Refresh information from the source dataset
-            $set: medicine,
-
-            // Only apply these defaults when inserting a new record
-            $setOnInsert: {
-              requiresPrescription: null,
-              price: null,
-              stockQuantity: 0,
-              isActive: true,
-            },
-          },
-
-          upsert: true,
-        },
-      }
-    })
-
-    // Import in batches of 500
     let inserted = 0
     let updated = 0
     let processed = 0
 
-    for (let i = 0; i < operations.length; i += 500) {
-      const batch = operations.slice(i, i + 500)
+    for (let i = 0; i < medicines.length; i += BATCH_SIZE) {
+      const batch = medicines.slice(i, i + BATCH_SIZE)
 
-      const result = await Medicine.bulkWrite(
-        batch,
-        { ordered: false }
+      const sourceIds = batch.map(
+        (record) => `BDMedData-${String(record.SL).trim()}`
       )
 
-      inserted += result.upsertedCount
-      updated += result.modifiedCount
+      const existing = await prisma.medicine.findMany({
+        where: { sourceId: { in: sourceIds } },
+        select: { sourceId: true },
+      })
+
+      const existingIds = new Set(
+        existing.map((medicine) => medicine.sourceId)
+      )
+
+      for (const record of batch) {
+        const sourceId = `BDMedData-${String(record.SL).trim()}`
+
+        const data = {
+          name: String(record['Brand Name']).trim(),
+          genericName: String(record['Generic Name']).trim(),
+          strength: String(record['Strength'] || '').trim(),
+          dosageForm: String(record['Dosage Description'] || 'Other').trim(),
+          category: 'Uncategorized',
+          description: '',
+          manufacturer: String(
+            record['Name of the Pharmaceutical'] ||
+            'Unknown manufacturer'
+          ).trim(),
+          sourceMrp: parsePrice(record['Retail Price(TK.)']),
+          source: 'BDMedData',
+          sourceId,
+        }
+
+        await prisma.medicine.upsert({
+          where: { sourceId },
+          update: data,
+          create: {
+            ...data,
+            requiresPrescription: null,
+            price: null,
+            stockQuantity: 0,
+            isActive: true,
+          },
+        })
+
+        if (existingIds.has(sourceId)) {
+          updated++
+        } else {
+          inserted++
+        }
+      }
 
       processed += batch.length
-
-      console.log(
-        `Processed ${processed} / ${operations.length}`
-      )
+      console.log(`Processed ${processed} / ${medicines.length}`)
     }
 
-    // Final database statistics
-    const totalImported = await Medicine.countDocuments({
-      source: 'BDMedData',
-    })
-
-    const totalDemo = await Medicine.countDocuments({
-      source: 'demo',
-    })
+    const [totalImported, totalDemo] = await Promise.all([
+      prisma.medicine.count({ where: { source: 'BDMedData' } }),
+      prisma.medicine.count({ where: { source: 'demo' } }),
+    ])
 
     console.log('\n========== IMPORT SUMMARY ==========')
-    console.log('Source records:', records.length)
-    console.log('Eligible records:', medicines.length)
     console.log('Inserted:', inserted)
     console.log('Updated:', updated)
     console.log('Total BDMedData records:', totalImported)
     console.log('Existing demo records:', totalDemo)
     console.log('====================================')
-
-    process.exit(0)
   } catch (error) {
-    console.error('\nBDMedData import failed:')
-    console.error(error)
-
-    process.exit(1)
+    console.error('BDMedData import failed:', error)
+    process.exitCode = 1
+  } finally {
+    await prisma.$disconnect()
   }
 }
 

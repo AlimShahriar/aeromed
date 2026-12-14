@@ -1,23 +1,46 @@
-import dotenv from 'dotenv'
-import connectDB from '../config/database.js'
-import Medicine from '../models/Medicine.js'
+import 'dotenv/config'
+import prisma from '../config/prisma.js'
 import medicines from '../data/medicines.js'
 
-dotenv.config()
-
-const seedMedicines = async () => {
+async function seedMedicines() {
   try {
-    await connectDB()
+    let added = 0
+    let skipped = 0
 
-    await Medicine.deleteMany({})
-    await Medicine.insertMany(medicines)
+    for (const medicine of medicines) {
+      const existing = await prisma.medicine.findFirst({
+        where: {
+          name: medicine.name,
+          genericName: medicine.genericName,
+          strength: medicine.strength,
+          dosageForm: medicine.dosageForm,
+        },
+      })
 
-    console.log(`${medicines.length} medicines added successfully.`)
+      if (existing) {
+        skipped++
+        continue
+      }
 
-    process.exit(0)
+      await prisma.medicine.create({
+        data: {
+          ...medicine,
+          source: 'demo',
+        },
+      })
+
+      added++
+    }
+
+    console.log('===== SEED SUMMARY =====')
+    console.log('Added:', added)
+    console.log('Skipped existing:', skipped)
+    console.log('Total demo entries:', medicines.length)
   } catch (error) {
     console.error('Medicine seeding failed:', error.message)
-    process.exit(1)
+    process.exitCode = 1
+  } finally {
+    await prisma.$disconnect()
   }
 }
 

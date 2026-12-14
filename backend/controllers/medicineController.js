@@ -1,6 +1,4 @@
 
-import mongoose from 'mongoose'
-
 import {
   searchMedicines,
   getInventory,
@@ -71,7 +69,7 @@ export async function updateMedicineInventory(req, res) {
   try {
     const { id } = req.params
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (typeof id !== 'string' || !id.trim()) {
       return res.status(400).json({
         message: 'Invalid medicine ID.',
       })

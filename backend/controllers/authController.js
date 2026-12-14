@@ -1,12 +1,12 @@
-
-import User from '../models/User.js'
+import prisma from '../config/prisma.js'
+import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 
 // Generate JWT
 const generateToken = (user) => {
   return jwt.sign(
     {
-      id: user._id,
+      id: user.id,
       role: user.role,
     },
     process.env.JWT_SECRET,
@@ -15,24 +15,29 @@ const generateToken = (user) => {
     }
   )
 }
+
+// Public user information (never expose password)
+const publicUser = (user) => ({
+  id: user.id,
+  name: user.name,
+  email: user.email,
+  phone: user.phone,
+  address: user.address,
+  role: user.role,
+})
+
+// Get logged-in user
 export const getMe = async (req, res) => {
-  res.status(200).json({
-    user: {
-      id: req.user._id,
-      name: req.user.name,
-      email: req.user.email,
-      phone: req.user.phone,
-      address: req.user.address,
-      role: req.user.role,
-    },
+  return res.status(200).json({
+    user: publicUser(req.user),
   })
 }
+
 // Register customer
 export const registerUser = async (req, res) => {
   try {
     const { name, email, phone, address, password } = req.body
 
-    // Validate required fields
     if (!name || !email || !phone || !address || !password) {
       return res.status(400).json({
         message: 'Please provide all required fields.',
@@ -45,9 +50,10 @@ export const registerUser = async (req, res) => {
       })
     }
 
-    // Check existing account
-    const existingUser = await User.findOne({
-      email: email.trim().toLowerCase(),
+    const normalizedEmail = email.trim().toLowerCase()
+
+    const existingUser = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
     })
 
     if (existingUser) {
@@ -56,15 +62,17 @@ export const registerUser = async (req, res) => {
       })
     }
 
-    // Create customer account
-    const user = await User.create({
-      name,
-      email,
-      phone,
-      address,
-      password,
-      // Public registration always creates customers
-      role: 'customer',
+    const hashedPassword = await bcrypt.hash(password, 12)
+
+    const user = await prisma.user.create({
+      data: {
+        name: name.trim(),
+        email: normalizedEmail,
+        phone: phone.trim(),
+        address: address.trim(),
+        password: hashedPassword,
+        role: 'customer',
+      },
     })
 
     const token = generateToken(user)
@@ -72,17 +80,16 @@ export const registerUser = async (req, res) => {
     return res.status(201).json({
       message: 'Account created successfully.',
       token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-        address: user.address,
-        role: user.role,
-      },
+      user: publicUser(user),
     })
   } catch (error) {
     console.error('Registration error:', error.message)
+
+    if (error.code === 'P2002') {
+      return res.status(409).json({
+        message: 'An account with this email already exists.',
+      })
+    }
 
     return res.status(500).json({
       message: 'Registration failed.',
@@ -101,12 +108,13 @@ export const loginUser = async (req, res) => {
       })
     }
 
-    // Explicitly include password for comparison
-    const user = await User.findOne({
-      email: email.trim().toLowerCase(),
-    }).select('+password')
+    const user = await prisma.user.findUnique({
+      where: {
+        email: email.trim().toLowerCase(),
+      },
+    })
 
-    if (!user || !(await user.comparePassword(password))) {
+    if (!user || !(await bcrypt.compare(password, user.password))) {
       return res.status(401).json({
         message: 'Invalid email or password.',
       })
@@ -117,14 +125,7 @@ export const loginUser = async (req, res) => {
     return res.status(200).json({
       message: 'Login successful.',
       token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-        address: user.address,
-        role: user.role,
-      },
+      user: publicUser(user),
     })
   } catch (error) {
     console.error('Login error:', error.message)

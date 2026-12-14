@@ -1,40 +1,62 @@
+import prisma from '../config/prisma.js'
 
-import Medicine from '../models/Medicine.js'
+// Keep the existing frontend response format compatible.
+function formatMedicine(medicine) {
+  if (!medicine) return null
 
+  return {
+    ...medicine,
+    _id: medicine.id,
+    price: medicine.price === null ? null : Number(medicine.price),
+    sourceMrp: medicine.sourceMrp === null
+      ? null
+      : Number(medicine.sourceMrp),
+  }
+}
+
+// Public medicine catalogue
 export async function searchMedicines(
   query = '',
   category = '',
   limit = 20,
   offset = 0
 ) {
-  const filter = { isActive: true }
+  const where = {
+    isActive: true,
+  }
 
   if (query) {
-    filter.$or = [
-      { name: { $regex: query, $options: 'i' } },
-      { genericName: { $regex: query, $options: 'i' } },
-      { manufacturer: { $regex: query, $options: 'i' } },
-      { strength: { $regex: query, $options: 'i' } },
-      { dosageForm: { $regex: query, $options: 'i' } },
-      { category: { $regex: query, $options: 'i' } },
+    where.OR = [
+      { name: { contains: query, mode: 'insensitive' } },
+      { genericName: { contains: query, mode: 'insensitive' } },
+      { manufacturer: { contains: query, mode: 'insensitive' } },
+      { strength: { contains: query, mode: 'insensitive' } },
+      { dosageForm: { contains: query, mode: 'insensitive' } },
+      { category: { contains: query, mode: 'insensitive' } },
     ]
   }
 
   if (category && category !== 'All') {
-    filter.category = category
+    where.category = category
   }
 
   const [medicines, total] = await Promise.all([
-    Medicine.find(filter)
-      .sort({ name: 1 })
-      .skip(offset)
-      .limit(limit)
-      .lean(),
+    prisma.medicine.findMany({
+      where,
+      orderBy: { name: 'asc' },
+      skip: offset,
+      take: limit,
+    }),
 
-    Medicine.countDocuments(filter),
+    prisma.medicine.count({ where }),
   ])
 
-  return { medicines, total, limit, offset }
+  return {
+    medicines: medicines.map(formatMedicine),
+    total,
+    limit,
+    offset,
+  }
 }
 
 // Admin: retrieve all medicines, including inactive ones
@@ -43,38 +65,50 @@ export async function getInventory(
   limit = 20,
   offset = 0
 ) {
-  const filter = {}
+  const where = {}
 
   if (query) {
-    filter.$or = [
-      { name: { $regex: query, $options: 'i' } },
-      { genericName: { $regex: query, $options: 'i' } },
-      { manufacturer: { $regex: query, $options: 'i' } },
-      { strength: { $regex: query, $options: 'i' } },
+    where.OR = [
+      { name: { contains: query, mode: 'insensitive' } },
+      { genericName: { contains: query, mode: 'insensitive' } },
+      { manufacturer: { contains: query, mode: 'insensitive' } },
+      { strength: { contains: query, mode: 'insensitive' } },
     ]
   }
 
   const [medicines, total] = await Promise.all([
-    Medicine.find(filter)
-      .sort({ name: 1 })
-      .skip(offset)
-      .limit(limit)
-      .lean(),
+    prisma.medicine.findMany({
+      where,
+      orderBy: { name: 'asc' },
+      skip: offset,
+      take: limit,
+    }),
 
-    Medicine.countDocuments(filter),
+    prisma.medicine.count({ where }),
   ])
 
-  return { medicines, total, limit, offset }
+  return {
+    medicines: medicines.map(formatMedicine),
+    total,
+    limit,
+    offset,
+  }
 }
 
 // Admin: update inventory fields
 export async function updateInventory(medicineId, updates) {
-  return Medicine.findByIdAndUpdate(
-    medicineId,
-    { $set: updates },
-    {
-      new: true,
-      runValidators: true,
+  try {
+    const medicine = await prisma.medicine.update({
+      where: { id: medicineId },
+      data: updates,
+    })
+
+    return formatMedicine(medicine)
+  } catch (error) {
+    if (error.code === 'P2025') {
+      return null
     }
-  )
+
+    throw error
+  }
 }

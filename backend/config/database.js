@@ -1,14 +1,15 @@
-
-import mongoose from 'mongoose'
+import prisma from './prisma.js'
 
 const connectDB = async () => {
   try {
-    const connection = await mongoose.connect(process.env.MONGO_URI)
+    await prisma.$connect()
 
-    console.log(`MongoDB connected: ${connection.connection.host}`)
+    await prisma.$queryRaw`SELECT 1`
+
+    console.log('PostgreSQL connected through Prisma!')
   } catch (error) {
-    console.error(`MongoDB connection failed: ${error.message}`)
-    process.exit(1)
+    console.error(`PostgreSQL connection failed: ${error.message}`)
+    throw error
   }
 }
 

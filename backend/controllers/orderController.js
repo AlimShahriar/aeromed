@@ -1,14 +1,31 @@
+import prisma from '../config/prisma.js'
+import {
+  createCustomerOrder,
+} from '../services/orderService.js'
 
-import mongoose from 'mongoose'
-
-import Order from '../models/Order.js'
-import { createCustomerOrder } from '../services/orderService.js'
+function formatOrder(order) {
+  return {
+    ...order,
+    _id: order.id,
+    customer: order.customerId,
+    subtotal: Number(order.subtotal),
+    deliveryFee: Number(order.deliveryFee),
+    totalAmount: Number(order.totalAmount),
+    items: order.items.map((item) => ({
+      ...item,
+      _id: item.id,
+      medicine: item.medicineId,
+      unitPrice: Number(item.unitPrice),
+      subtotal: Number(item.subtotal),
+    })),
+  }
+}
 
 // Customer: create an order
 export async function createOrder(req, res) {
   try {
     const order = await createCustomerOrder({
-      customerId: req.user._id,
+      customerId: req.user.id,
       items: req.body.items,
       deliveryAddress: req.body.deliveryAddress,
       paymentMethod: req.body.paymentMethod,
@@ -31,14 +48,20 @@ export async function createOrder(req, res) {
 // Customer: retrieve their own orders
 export async function getMyOrders(req, res) {
   try {
-    const orders = await Order.find({
-      customer: req.user._id,
+    const orders = await prisma.order.findMany({
+      where: {
+        customerId: req.user.id,
+      },
+      include: {
+        items: true,
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
     })
-      .sort({ createdAt: -1 })
-      .lean()
 
     return res.json({
-      orders,
+      orders: orders.map(formatOrder),
       total: orders.length,
     })
   } catch (error) {
@@ -55,16 +78,21 @@ export async function getMyOrderById(req, res) {
   try {
     const { id } = req.params
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (typeof id !== 'string' || !id.trim()) {
       return res.status(400).json({
         message: 'Invalid order ID.',
       })
     }
 
-    const order = await Order.findOne({
-      _id: id,
-      customer: req.user._id,
-    }).lean()
+    const order = await prisma.order.findFirst({
+      where: {
+        id,
+        customerId: req.user.id,
+      },
+      include: {
+        items: true,
+      },
+    })
 
     if (!order) {
       return res.status(404).json({
@@ -72,7 +100,9 @@ export async function getMyOrderById(req, res) {
       })
     }
 
-    return res.json({ order })
+    return res.json({
+      order: formatOrder(order),
+    })
   } catch (error) {
     console.error('Order retrieval error:', error.message)
 
