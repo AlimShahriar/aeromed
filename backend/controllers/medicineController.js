@@ -5,6 +5,71 @@ import {
   updateInventory,
 } from '../services/medicineService.js'
 
+export const MAX_MEDICINE_PRICE = 99999999.99
+
+export function validateInventoryUpdatePayload(body) {
+  const allowedFields = [
+    'price',
+    'stockQuantity',
+    'isActive',
+  ]
+
+  const updates = {}
+  const submittedFields = Object.keys(body || {})
+
+  if (submittedFields.length === 0) {
+    return { error: 'No inventory updates provided.' }
+  }
+
+  for (const field of submittedFields) {
+    if (!allowedFields.includes(field)) {
+      return { error: `Field "${field}" cannot be updated here.` }
+    }
+  }
+
+  if (Object.hasOwn(body, 'price')) {
+    const price = body.price
+
+    if (
+      price !== null &&
+      (typeof price !== 'number' ||
+        !Number.isFinite(price) ||
+        price < 0 ||
+        price > MAX_MEDICINE_PRICE)
+    ) {
+      return {
+        error: `Price must be null or a non-negative number up to ${MAX_MEDICINE_PRICE}.`,
+      }
+    }
+
+    updates.price = price
+  }
+
+  if (Object.hasOwn(body, 'stockQuantity')) {
+    const stock = body.stockQuantity
+
+    if (
+      typeof stock !== 'number' ||
+      !Number.isInteger(stock) ||
+      stock < 0
+    ) {
+      return { error: 'Stock quantity must be a non-negative integer.' }
+    }
+
+    updates.stockQuantity = stock
+  }
+
+  if (Object.hasOwn(body, 'isActive')) {
+    if (typeof body.isActive !== 'boolean') {
+      return { error: 'isActive must be true or false.' }
+    }
+
+    updates.isActive = body.isActive
+  }
+
+  return { updates }
+}
+
 export async function getMedicines(req, res) {
   try {
     const query = String(req.query.q || '').trim()
@@ -75,83 +140,10 @@ export async function updateMedicineInventory(req, res) {
       })
     }
 
-    const allowedFields = [
-      'price',
-      'stockQuantity',
-      'requiresPrescription',
-      'isActive',
-    ]
+    const { updates, error } = validateInventoryUpdatePayload(req.body)
 
-    const updates = {}
-    const submittedFields = Object.keys(req.body || {})
-
-    if (submittedFields.length === 0) {
-      return res.status(400).json({
-        message: 'No inventory updates provided.',
-      })
-    }
-
-    for (const field of submittedFields) {
-      if (!allowedFields.includes(field)) {
-        return res.status(400).json({
-          message: `Field "${field}" cannot be updated here.`,
-        })
-      }
-    }
-
-    if (Object.hasOwn(req.body, 'price')) {
-      const price = req.body.price
-
-      if (
-        price !== null &&
-        (typeof price !== 'number' ||
-          !Number.isFinite(price) ||
-          price < 0)
-      ) {
-        return res.status(400).json({
-          message: 'Price must be a non-negative number or null.',
-        })
-      }
-
-      updates.price = price
-    }
-
-    if (Object.hasOwn(req.body, 'stockQuantity')) {
-      const stock = req.body.stockQuantity
-
-      if (
-        typeof stock !== 'number' ||
-        !Number.isInteger(stock) ||
-        stock < 0
-      ) {
-        return res.status(400).json({
-          message: 'Stock quantity must be a non-negative integer.',
-        })
-      }
-
-      updates.stockQuantity = stock
-    }
-
-    if (Object.hasOwn(req.body, 'requiresPrescription')) {
-      const value = req.body.requiresPrescription
-
-      if (value !== null && typeof value !== 'boolean') {
-        return res.status(400).json({
-          message: 'Prescription status must be true, false, or null.',
-        })
-      }
-
-      updates.requiresPrescription = value
-    }
-
-    if (Object.hasOwn(req.body, 'isActive')) {
-      if (typeof req.body.isActive !== 'boolean') {
-        return res.status(400).json({
-          message: 'isActive must be true or false.',
-        })
-      }
-
-      updates.isActive = req.body.isActive
+    if (error) {
+      return res.status(400).json({ message: error })
     }
 
     const medicine = await updateInventory(id, updates)

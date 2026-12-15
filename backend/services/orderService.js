@@ -105,12 +105,6 @@ export async function createCustomerOrder({
         )
       }
 
-      if (medicine.requiresPrescription !== false) {
-        throw new Error(
-          `${medicine.name} cannot be ordered until its prescription status is verified.`
-        )
-      }
-
       if (medicine.stockQuantity < quantity) {
         throw new Error(
           `Insufficient stock for ${medicine.name}. Available: ${medicine.stockQuantity}.`
@@ -171,7 +165,6 @@ export async function createCustomerOrder({
           id: medicineId,
           isActive: true,
           price: medicine.price,
-          requiresPrescription: false,
           stockQuantity: { gte: quantity },
         },
         data: {

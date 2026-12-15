@@ -19,25 +19,10 @@ import {
 
 const LIMIT = 20
 
-function formatPrescriptionDraft(requiresPrescription) {
-  if (requiresPrescription === true) return 'true'
-  if (requiresPrescription === false) return 'false'
-  return 'unknown'
-}
-
-function parsePrescriptionDraft(value) {
-  if (value === 'true') return true
-  if (value === 'false') return false
-  return null
-}
-
 function buildMedicineDraft(medicine) {
   return {
     price: medicine.price ?? '',
     stockQuantity: medicine.stockQuantity ?? 0,
-    requiresPrescription: formatPrescriptionDraft(
-      medicine.requiresPrescription
-    ),
     isActive: medicine.isActive ?? true,
   }
 }
@@ -125,10 +110,6 @@ function AdminInventory() {
       return
     }
 
-    const requiresPrescription = parsePrescriptionDraft(
-      draft.requiresPrescription
-    )
-
     setSavingId(id)
     setError('')
     setMessage('')
@@ -137,7 +118,6 @@ function AdminInventory() {
       const data = await updateMedicineInventory(id, {
         price,
         stockQuantity,
-        requiresPrescription,
         isActive: draft.isActive,
       })
 
@@ -326,7 +306,7 @@ function AdminInventory() {
                         </p>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 lg:w-3/5">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 lg:w-3/5">
                         <label className="text-xs text-slate-500">
                           AeroMed price (৳)
                           <input
@@ -362,25 +342,6 @@ function AdminInventory() {
                             }
                             className="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-900"
                           />
-                        </label>
-
-                        <label className="text-xs text-slate-500">
-                          Prescription
-                          <select
-                            value={draft.requiresPrescription}
-                            onChange={(event) =>
-                              updateDraft(
-                                medicine._id,
-                                'requiresPrescription',
-                                event.target.value
-                              )
-                            }
-                            className="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-900 bg-white"
-                          >
-                            <option value="unknown">Unknown</option>
-                            <option value="true">Required</option>
-                            <option value="false">Not required</option>
-                          </select>
                         </label>
 
                         <label className="text-xs text-slate-500">

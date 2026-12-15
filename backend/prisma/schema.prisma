@@ -58,7 +58,6 @@ model Medicine {
   description  String @default("")
   manufacturer String @default("Unknown manufacturer")
 
-  requiresPrescription Boolean?
   price                Decimal? @db.Decimal(14, 2)
   sourceMrp            Decimal? @db.Decimal(14, 2)
 

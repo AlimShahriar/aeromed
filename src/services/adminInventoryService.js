@@ -15,10 +15,17 @@ async function apiRequest(url, options = {}) {
     },
   })
 
-  const data = await response.json()
+  let data
+  try {
+    data = await response.json()
+  } catch {
+    data = {}
+  }
 
   if (!response.ok) {
-    throw new Error(data.message || 'Request failed.')
+    throw new Error(
+      data.message || `Request failed (HTTP ${response.status}).`
+    )
   }
 
   return data

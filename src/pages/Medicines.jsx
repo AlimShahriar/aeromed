@@ -144,6 +144,10 @@ function Medicines() {
           <p className="text-slate-500">
             Search medicines by brand, generic name, manufacturer or strength.
           </p>
+
+          <p className="mt-4 inline-block rounded-lg border border-blue-100 bg-blue-50 px-3.5 py-2 text-xs text-blue-800">
+            Demo marketplace: Listed prices (BDT) and stock quantities are demonstration data for testing only, not a licensed pharmacy.
+          </p>
         </div>
 
         {/* Search */}
@@ -252,19 +256,6 @@ function Medicines() {
                     <p className="text-xs text-slate-400 mb-3">
                       {medicine.manufacturer}
                     </p>
-
-                    {/* Prescription Status */}
-                    {medicine.requiresPrescription === true && (
-                      <p className="text-xs font-semibold text-amber-600 mt-3">
-                        Prescription required
-                      </p>
-                    )}
-
-                    {medicine.requiresPrescription === null && (
-                      <p className="text-xs text-slate-400 mt-3">
-                        Prescription status not verified
-                      </p>
-                    )}
 
                     {/* Price and Cart */}
                     <div className="flex items-center justify-between mt-6 pt-5 border-t border-slate-100">

@@ -85,10 +85,9 @@ async function importBDMedData() {
           update: data,
           create: {
             ...data,
-            requiresPrescription: null,
             price: null,
             stockQuantity: 0,
-            isActive: true,
+            isActive: false,
           },
         })
 

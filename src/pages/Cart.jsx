@@ -505,9 +505,8 @@ function Cart() {
                     )}
 
                     <p className="text-xs text-slate-400 mb-5">
-                      Final prices, prescription eligibility, and stock
-                      availability are verified by the server when placing your
-                      order.
+                      Final prices and stock availability are verified by the
+                      server when placing your order.
                     </p>
 
                     <button

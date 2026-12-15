@@ -100,7 +100,6 @@ async function main() {
       category: doc.category ?? 'Uncategorized',
       description: doc.description ?? '',
       manufacturer: doc.manufacturer ?? 'Unknown manufacturer',
-      requiresPrescription: doc.requiresPrescription ?? null,
       price: doc.price == null ? null : String(doc.price),
       sourceMrp: doc.sourceMrp == null ? null : String(doc.sourceMrp),
       stockQuantity: doc.stockQuantity ?? 0,
