@@ -1,10 +1,11 @@
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Search,
   Pill,
   ShoppingCart,
   ArrowLeft,
+  CheckCircle2,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { getMedicines } from '../services/medicineService'
@@ -20,8 +21,18 @@ function Medicines() {
   const [page, setPage] = useState(0)
   const [total, setTotal] = useState(0)
   const [retry, setRetry] = useState(0)
+  const [toastMessage, setToastMessage] = useState('')
+  const toastTimerRef = useRef(null)
 
   const { addToCart, cartCount } = useCart()
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current)
+      }
+    }
+  }, [])
 
   // Fetch medicines
   useEffect(() => {
@@ -70,13 +81,32 @@ function Medicines() {
 
     if (!added) {
       alert('Unable to add this medicine. Check its price and stock.')
+      return
     }
+
+    setToastMessage('Added to cart successfully!')
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current)
+    }
+    toastTimerRef.current = setTimeout(() => {
+      setToastMessage('')
+    }, 2500)
   }
 
   const totalPages = Math.ceil(total / LIMIT)
 
   return (
     <div className="min-h-screen bg-slate-50">
+      {toastMessage && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-lg"
+        >
+          <CheckCircle2 size={18} className="text-emerald-400 shrink-0" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
       {/* Header */}
       <header className="bg-white border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-6 py-5 flex items-center justify-between">

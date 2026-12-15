@@ -1,6 +1,9 @@
 import prisma from '../config/prisma.js'
 import {
   createCustomerOrder,
+  findAdminOrderById,
+  listAdminOrders,
+  updateOrderStatusByAdmin,
 } from '../services/orderService.js'
 
 function formatOrder(order) {
@@ -108,6 +111,88 @@ export async function getMyOrderById(req, res) {
 
     return res.status(500).json({
       message: 'Unable to retrieve this order.',
+    })
+  }
+}
+
+// Admin: list all customer orders
+export async function getAllOrders(req, res) {
+  try {
+    const query = String(req.query.q || '').trim()
+    const status = String(req.query.status || 'all').trim()
+
+    const data = await listAdminOrders({ query, status })
+
+    return res.json(data)
+  } catch (error) {
+    console.error('Admin order retrieval error:', error.message)
+
+    return res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : 'Unable to retrieve orders.',
+    })
+  }
+}
+
+// Admin: retrieve any order by ID
+export async function getAdminOrderById(req, res) {
+  try {
+    const { id } = req.params
+
+    if (typeof id !== 'string' || !id.trim()) {
+      return res.status(400).json({
+        message: 'Invalid order ID.',
+      })
+    }
+
+    const order = await findAdminOrderById(id)
+
+    if (!order) {
+      return res.status(404).json({
+        message: 'Order not found.',
+      })
+    }
+
+    return res.json({ order })
+  } catch (error) {
+    console.error('Admin order detail error:', error.message)
+
+    return res.status(500).json({
+      message: 'Unable to retrieve this order.',
+    })
+  }
+}
+
+// Admin: update an order's status
+export async function updateAdminOrderStatus(req, res) {
+  try {
+    const { id } = req.params
+    const nextStatus = req.body?.orderStatus ?? req.body?.status
+
+    if (typeof id !== 'string' || !id.trim()) {
+      return res.status(400).json({
+        message: 'Invalid order ID.',
+      })
+    }
+
+    if (typeof nextStatus !== 'string' || !nextStatus.trim()) {
+      return res.status(400).json({
+        message: 'Order status is required.',
+      })
+    }
+
+    const order = await updateOrderStatusByAdmin(id, nextStatus.trim())
+
+    return res.json({
+      message: 'Order status updated successfully.',
+      order,
+    })
+  } catch (error) {
+    console.error('Admin order status update error:', error.message)
+
+    return res.status(error.statusCode || 500).json({
+      message: error.statusCode
+        ? error.message
+        : 'Unable to update order status.',
     })
   }
 }

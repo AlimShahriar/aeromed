@@ -1,5 +1,6 @@
 import express from 'express'
 import cors from 'cors'
+import helmet from 'helmet'
 import dotenv from 'dotenv'
 
 import authRoutes from './routes/authRoutes.js'
@@ -10,10 +11,102 @@ import connectDB from './config/database.js'
 
 dotenv.config()
 
+const REQUIRED_ENV_VARS = ['DATABASE_URL', 'JWT_SECRET']
+
+function validateEnv() {
+  const missing = REQUIRED_ENV_VARS.filter(
+    (name) => typeof process.env[name] !== 'string' || !process.env[name].trim()
+  )
+
+  if (missing.length > 0) {
+    throw new Error(
+      `Missing required environment variable(s): ${missing.join(', ')}`
+    )
+  }
+}
+
+validateEnv()
+
+const LOCALHOST_ORIGIN_REGEX = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/
+
+function normalizeOrigin(value) {
+  if (typeof value !== 'string') return null
+
+  const trimmed = value.trim().replace(/\/+$/, '')
+  if (!trimmed) return null
+
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    return trimmed
+  }
+
+  return `https://${trimmed}`
+}
+
+function getAllowedOrigins() {
+  const configured = [
+    process.env.CORS_ORIGINS,
+    process.env.CORS_ORIGIN,
+    process.env.FRONTEND_URL,
+    process.env.CLIENT_URL,
+  ]
+    .filter(Boolean)
+    .flatMap((entry) => String(entry).split(','))
+
+  const vercelHosts = [
+    process.env.VERCEL_URL,
+    process.env.VERCEL_BRANCH_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL,
+  ].filter(Boolean)
+
+  const origins = new Set()
+
+  for (const candidate of [...configured, ...vercelHosts]) {
+    const normalized = normalizeOrigin(candidate)
+    if (normalized) {
+      origins.add(normalized)
+    }
+  }
+
+  return origins
+}
+
+function isOriginAllowed(origin) {
+  if (!origin) return true
+
+  const normalizedOrigin = origin.replace(/\/+$/, '')
+  const allowedOrigins = getAllowedOrigins()
+
+  if (allowedOrigins.has(normalizedOrigin)) {
+    return true
+  }
+
+  const isLocalDev =
+    process.env.NODE_ENV !== 'production' && process.env.VERCEL !== '1'
+
+  return isLocalDev && LOCALHOST_ORIGIN_REGEX.test(normalizedOrigin)
+}
+
 const app = express()
 
-app.use(cors())
-app.use(express.json())
+app.set('trust proxy', 1)
+
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+)
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      callback(null, isOriginAllowed(origin))
+    },
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+  })
+)
+
+app.use(express.json({ limit: '1mb' }))
 
 // Reuse the database connection across requests.
 let dbConnection

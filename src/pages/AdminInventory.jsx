@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -19,6 +19,29 @@ import {
 
 const LIMIT = 20
 
+function formatPrescriptionDraft(requiresPrescription) {
+  if (requiresPrescription === true) return 'true'
+  if (requiresPrescription === false) return 'false'
+  return 'unknown'
+}
+
+function parsePrescriptionDraft(value) {
+  if (value === 'true') return true
+  if (value === 'false') return false
+  return null
+}
+
+function buildMedicineDraft(medicine) {
+  return {
+    price: medicine.price ?? '',
+    stockQuantity: medicine.stockQuantity ?? 0,
+    requiresPrescription: formatPrescriptionDraft(
+      medicine.requiresPrescription
+    ),
+    isActive: medicine.isActive ?? true,
+  }
+}
+
 function AdminInventory() {
   const [medicines, setMedicines] = useState([])
   const [drafts, setDrafts] = useState({})
@@ -30,7 +53,7 @@ function AdminInventory() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
 
-  const loadInventory = async () => {
+  const loadInventory = useCallback(async () => {
     setLoading(true)
     setError('')
 
@@ -47,15 +70,7 @@ function AdminInventory() {
       const initialDrafts = {}
 
       for (const medicine of data.medicines || []) {
-        initialDrafts[medicine._id] = {
-          price: medicine.price ?? '',
-          stockQuantity: medicine.stockQuantity ?? 0,
-          requiresPrescription:
-            medicine.requiresPrescription === null
-              ? 'unknown'
-              : String(medicine.requiresPrescription),
-          isActive: medicine.isActive,
-        }
+        initialDrafts[medicine._id] = buildMedicineDraft(medicine)
       }
 
       setDrafts(initialDrafts)
@@ -64,7 +79,7 @@ function AdminInventory() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [search, page])
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -72,7 +87,7 @@ function AdminInventory() {
     }, 350)
 
     return () => clearTimeout(timer)
-  }, [search, page])
+  }, [loadInventory])
 
   const updateDraft = (id, field, value) => {
     setDrafts((previous) => ({
@@ -110,25 +125,40 @@ function AdminInventory() {
       return
     }
 
-    const requiresPrescription =
-      draft.requiresPrescription === 'unknown'
-        ? null
-        : draft.requiresPrescription === 'true'
+    const requiresPrescription = parsePrescriptionDraft(
+      draft.requiresPrescription
+    )
 
     setSavingId(id)
     setError('')
     setMessage('')
 
     try {
-      await updateMedicineInventory(id, {
+      const data = await updateMedicineInventory(id, {
         price,
         stockQuantity,
         requiresPrescription,
         isActive: draft.isActive,
       })
 
-      setMessage('Inventory updated successfully.')
-      await loadInventory()
+      if (data?.medicine) {
+        const updatedMedicine = data.medicine
+
+        setMedicines((previous) =>
+          previous.map((item) =>
+            item._id === id ? updatedMedicine : item
+          )
+        )
+
+        setDrafts((previous) => ({
+          ...previous,
+          [id]: buildMedicineDraft(updatedMedicine),
+        }))
+      } else {
+        await loadInventory()
+      }
+
+      setMessage(data?.message || 'Inventory updated successfully.')
     } catch (err) {
       setError(err.message)
     } finally {

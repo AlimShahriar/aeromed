@@ -43,7 +43,11 @@ export async function searchMedicines(
   const [medicines, total] = await Promise.all([
     prisma.medicine.findMany({
       where,
-      orderBy: { name: 'asc' },
+      orderBy: [
+        { name: 'asc' },
+        { manufacturer: 'asc' },
+        { id: 'asc' },
+      ],
       skip: offset,
       take: limit,
     }),
@@ -79,7 +83,11 @@ export async function getInventory(
   const [medicines, total] = await Promise.all([
     prisma.medicine.findMany({
       where,
-      orderBy: { name: 'asc' },
+      orderBy: [
+        { name: 'asc' },
+        { manufacturer: 'asc' },
+        { id: 'asc' },
+      ],
       skip: offset,
       take: limit,
     }),

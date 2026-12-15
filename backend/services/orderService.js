@@ -210,3 +210,206 @@ export async function createCustomerOrder({
     return formatOrder(order)
   })
 }
+
+export const VALID_ORDER_STATUSES = [
+  'pending',
+  'confirmed',
+  'preparing',
+  'dispatched',
+  'delivered',
+  'cancelled',
+]
+
+function formatAdminOrder(order) {
+  if (!order) return null
+
+  return {
+    ...formatOrder(order),
+    customer: order.customer
+      ? {
+          id: order.customer.id,
+          name: order.customer.name,
+          email: order.customer.email,
+          phone: order.customer.phone,
+          address: order.customer.address,
+        }
+      : null,
+  }
+}
+
+export async function listAdminOrders({ query = '', status = 'all' } = {}) {
+  const where = {}
+
+  if (status && status !== 'all') {
+    if (!VALID_ORDER_STATUSES.includes(status)) {
+      const error = new Error('Invalid order status filter.')
+      error.statusCode = 400
+      throw error
+    }
+    where.orderStatus = status
+  }
+
+  const trimmedQuery = String(query || '').trim()
+
+  if (trimmedQuery) {
+    where.OR = [
+      { orderNumber: { contains: trimmedQuery, mode: 'insensitive' } },
+      { deliveryAddress: { contains: trimmedQuery, mode: 'insensitive' } },
+      {
+        customer: {
+          name: { contains: trimmedQuery, mode: 'insensitive' },
+        },
+      },
+      {
+        customer: {
+          email: { contains: trimmedQuery, mode: 'insensitive' },
+        },
+      },
+      {
+        customer: {
+          phone: { contains: trimmedQuery, mode: 'insensitive' },
+        },
+      },
+    ]
+  }
+
+  const orders = await prisma.order.findMany({
+    where,
+    include: {
+      items: true,
+      customer: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          phone: true,
+          address: true,
+        },
+      },
+    },
+    orderBy: {
+      createdAt: 'desc',
+    },
+  })
+
+  return {
+    orders: orders.map(formatAdminOrder),
+    total: orders.length,
+  }
+}
+
+export async function findAdminOrderById(orderId) {
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    include: {
+      items: true,
+      customer: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          phone: true,
+          address: true,
+        },
+      },
+    },
+  })
+
+  return formatAdminOrder(order)
+}
+
+export async function updateOrderStatusByAdmin(orderId, nextStatus) {
+  if (!VALID_ORDER_STATUSES.includes(nextStatus)) {
+    const error = new Error(
+      `Order status must be one of: ${VALID_ORDER_STATUSES.join(', ')}.`
+    )
+    error.statusCode = 400
+    throw error
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const existingOrder = await tx.order.findUnique({
+      where: { id: orderId },
+      include: {
+        items: true,
+        customer: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            phone: true,
+            address: true,
+          },
+        },
+      },
+    })
+
+    if (!existingOrder) {
+      const error = new Error('Order not found.')
+      error.statusCode = 404
+      throw error
+    }
+
+    if (existingOrder.orderStatus === nextStatus) {
+      return formatAdminOrder(existingOrder)
+    }
+
+    if (
+      existingOrder.orderStatus !== 'cancelled' &&
+      nextStatus === 'cancelled'
+    ) {
+      for (const item of existingOrder.items) {
+        await tx.medicine.update({
+          where: { id: item.medicineId },
+          data: {
+            stockQuantity: { increment: item.quantity },
+          },
+        })
+      }
+    } else if (
+      existingOrder.orderStatus === 'cancelled' &&
+      nextStatus !== 'cancelled'
+    ) {
+      for (const item of existingOrder.items) {
+        const result = await tx.medicine.updateMany({
+          where: {
+            id: item.medicineId,
+            stockQuantity: { gte: item.quantity },
+          },
+          data: {
+            stockQuantity: { decrement: item.quantity },
+          },
+        })
+
+        if (result.count !== 1) {
+          const error = new Error(
+            `Insufficient stock for ${item.name} to reactivate this cancelled order.`
+          )
+          error.statusCode = 400
+          throw error
+        }
+      }
+    }
+
+    const updatedOrder = await tx.order.update({
+      where: { id: orderId },
+      data: {
+        orderStatus: nextStatus,
+      },
+      include: {
+        items: true,
+        customer: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            phone: true,
+            address: true,
+          },
+        },
+      },
+    })
+
+    return formatAdminOrder(updatedOrder)
+  })
+}
