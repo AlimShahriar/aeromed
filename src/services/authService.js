@@ -47,10 +47,23 @@ export const getCurrentUser = async (token) => {
     },
   })
 
-  const data = await response.json()
+  let data
+  try {
+    data = await response.json()
+  } catch {
+    data = {}
+  }
 
   if (!response.ok) {
-    throw new Error(data.message || 'Authentication failed')
+    const error = new Error(data.message || 'Authentication failed')
+    error.status = response.status
+    throw error
+  }
+
+  if (!data?.user) {
+    const error = new Error('Invalid session response')
+    error.status = 401
+    throw error
   }
 
   return data.user

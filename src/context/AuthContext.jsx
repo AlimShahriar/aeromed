@@ -27,9 +27,11 @@ export function AuthProvider({ children }) {
       try {
         const currentUser = await getCurrentUser(token)
         setUser(currentUser)
-      } catch {
-        localStorage.removeItem('aeromedToken')
-        localStorage.removeItem('aeromedUser')
+      } catch (err) {
+        if (err?.status === 401 || err?.status === 403) {
+          localStorage.removeItem('aeromedToken')
+          localStorage.removeItem('aeromedUser')
+        }
         setUser(null)
       } finally {
         setLoading(false)
