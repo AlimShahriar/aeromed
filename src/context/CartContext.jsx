@@ -25,54 +25,60 @@ export function CartProvider({ children }) {
   }, [cart])
 
   const addToCart = (medicine) => {
+    const medicineId = medicine?._id || medicine?.id
+    const price = Number(medicine?.price)
+    const stockQuantity = Number(medicine?.stockQuantity)
+
     if (
-      !medicine ||
-      !medicine._id ||
-      medicine.stockQuantity <= 0 ||
-      medicine.price == null
+      !medicineId ||
+      medicine?.price == null ||
+      !Number.isFinite(price) ||
+      price < 0 ||
+      !Number.isFinite(stockQuantity) ||
+      stockQuantity <= 0
     ) {
       return false
     }
 
-    let added = false
+    const currentExisting = cart.find((item) => item._id === medicineId)
+
+    if (currentExisting && currentExisting.quantity >= stockQuantity) {
+      return false
+    }
 
     setCart((currentCart) => {
       const existing = currentCart.find(
-        (item) => item._id === medicine._id
+        (item) => item._id === medicineId
       )
 
       if (existing) {
-        if (existing.quantity >= medicine.stockQuantity) {
+        if (existing.quantity >= stockQuantity) {
           return currentCart
         }
 
-        added = true
-
         return currentCart.map((item) =>
-          item._id === medicine._id
+          item._id === medicineId
             ? { ...item, quantity: item.quantity + 1 }
             : item
         )
       }
 
-      added = true
-
       return [
         ...currentCart,
         {
-          _id: medicine._id,
+          _id: medicineId,
           name: medicine.name,
           genericName: medicine.genericName,
           strength: medicine.strength,
           dosageForm: medicine.dosageForm,
-          price: medicine.price,
-          stockQuantity: medicine.stockQuantity,
+          price,
+          stockQuantity,
           quantity: 1,
         },
       ]
     })
 
-    return added
+    return true
   }
 
   const updateQuantity = (medicineId, quantity) => {
