@@ -274,14 +274,6 @@ function Dashboard() {
               {sessionWarning}
             </p>
           )}
-          {!isAdmin && !user?.phoneVerified && (
-            <div className="mb-6 border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-              Verify your Bangladesh mobile number before placing an order.{' '}
-              <Link to="/profile" className="font-semibold underline">
-                Complete verification
-              </Link>
-            </div>
-          )}
           {/* Welcome */}
           <div className="mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>

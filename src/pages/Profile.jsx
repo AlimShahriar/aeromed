@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -11,11 +10,9 @@ import {
 } from 'lucide-react'
 
 import { useAuth } from '../context/AuthContext'
-import AccountVerification from '../components/AccountVerification'
 
 function Profile() {
-  const { user, loading, setAuth } = useAuth()
-  const [verificationOpen, setVerificationOpen] = useState(false)
+  const { user, loading } = useAuth()
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -135,15 +132,6 @@ function Profile() {
                 </div>
               </div>
             </div>
-            </div>
-            <div className="mt-6">
-              <AccountVerification
-                user={user}
-                onUserUpdate={(updatedUser) => setAuth({ user: updatedUser })}
-                isOpen={verificationOpen}
-                onOpen={() => setVerificationOpen(true)}
-                onClose={() => setVerificationOpen(false)}
-              />
             </div>
           </>
         )}

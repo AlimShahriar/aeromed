@@ -188,6 +188,7 @@ describe('registration and login without email verification', () => {
 
     assert.equal(res.statusCode, 200)
     assert.equal(res.body.user.emailVerified, false)
+    assert.equal(res.body.user.phoneVerified, false)
     assert.match(res.headers['Set-Cookie'][0], /HttpOnly/)
   })
 

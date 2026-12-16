@@ -406,53 +406,69 @@ describe('phone OTP verification and provider failure', () => {
 })
 
 describe('checkout verification gate', () => {
-  it('blocks unverified accounts before reading medicines or changing inventory', async (t) => {
+  it('allows checkout without email or phone verification', async (t) => {
     const cleanups = []
     t.after(() => cleanups.reverse().forEach((cleanup) => cleanup()))
-    let medicineRead = false
+    let orderCreated = false
+    let inventoryUpdated = false
+    const customerId = 'unverified-customer'
     stub(
       prisma,
       '$transaction',
       async (callback) => callback({
-        user: { findUnique: async () => ({ emailVerifiedAt: null, phoneVerifiedAt: null }) },
-        medicine: { findMany: async () => { medicineRead = true; return [] } },
+        user: {
+          findUnique: async ({ where, select }) => {
+            assert.deepEqual(where, { id: customerId })
+            assert.deepEqual(select, { id: true })
+            return { id: customerId }
+          },
+        },
+        medicine: {
+          findMany: async () => [{
+            id: 'medicine-1',
+            name: 'Medicine',
+            genericName: 'Generic',
+            strength: '10mg',
+            isActive: true,
+            price: '100.00',
+            stockQuantity: 3,
+          }],
+          updateMany: async () => {
+            inventoryUpdated = true
+            return { count: 1 }
+          },
+        },
+        order: {
+          create: async ({ data }) => {
+            orderCreated = true
+            return {
+              id: 'order-1',
+              customerId: data.customerId,
+              orderNumber: data.orderNumber,
+              subtotal: data.subtotal,
+              deliveryFee: data.deliveryFee,
+              totalAmount: data.totalAmount,
+              items: data.items.create.map((item, index) => ({
+                id: `order-item-${index}`,
+                ...item,
+              })),
+            }
+          },
+        },
       }),
       cleanups,
     )
 
-    await assert.rejects(
-      createCustomerOrder({
-        customerId: 'unverified-user',
+    const order = await createCustomerOrder({
+        customerId,
         items: [{ medicineId: 'medicine-1', quantity: 1 }],
         deliveryAddress: 'Dhaka',
-      }),
-      (error) => error.code === 'VERIFICATION_REQUIRED' && error.statusCode === 403,
-    )
-    assert.equal(medicineRead, false)
-  })
+      })
 
-  it('allows checkout when phone is verified without email verification', async (t) => {
-    const cleanups = []
-    t.after(() => cleanups.reverse().forEach((cleanup) => cleanup()))
-    let medicineRead = false
-    stub(
-      prisma,
-      '$transaction',
-      async (callback) => callback({
-        user: { findUnique: async () => ({ emailVerifiedAt: null, phoneVerifiedAt: new Date() }) },
-        medicine: { findMany: async () => { medicineRead = true; return [] } },
-      }),
-      cleanups,
-    )
-
-    await assert.rejects(
-      createCustomerOrder({
-        customerId: 'unverified-email-user',
-        items: [{ medicineId: 'medicine-1', quantity: 1 }],
-        deliveryAddress: 'Dhaka',
-      }),
-      /One or more medicines are unavailable/,
-    )
-    assert.equal(medicineRead, true)
+    assert.equal(order._id, 'order-1')
+    assert.equal(order.totalAmount, 100)
+    assert.equal(order.items.length, 1)
+    assert.equal(orderCreated, true)
+    assert.equal(inventoryUpdated, true)
   })
 })

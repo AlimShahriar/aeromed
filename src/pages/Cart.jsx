@@ -14,7 +14,6 @@ import {
 
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
-import AccountVerification from '../components/AccountVerification'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import { createOrder } from '../services/orderService'
@@ -29,7 +28,7 @@ function formatCurrency(value) {
 }
 
 function Cart() {
-  const { user, logout, setAuth } = useAuth()
+  const { user, logout } = useAuth()
   const {
     cart,
     cartCount,
@@ -48,8 +47,6 @@ function Cart() {
   const [reviewingOrder, setReviewingOrder] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
-  const [verificationRequired, setVerificationRequired] = useState(false)
-  const [verificationOpen, setVerificationOpen] = useState(false)
   const [confirmedOrder, setConfirmedOrder] = useState(null)
 
   const resolvedAddress = addressEdited
@@ -91,15 +88,8 @@ function Cart() {
       return
     }
 
-    if (!user.phoneVerified) {
-      setVerificationRequired(true)
-      setVerificationOpen(true)
-      return
-    }
-
     if (!reviewingOrder) {
       setError('')
-      setVerificationRequired(false)
       if (validateCheckout()) setReviewingOrder(true)
       return
     }
@@ -127,9 +117,6 @@ function Cart() {
         navigate('/login', { state: { from: location } })
         return
       }
-      const needsVerification = requestError.code === 'VERIFICATION_REQUIRED'
-      setVerificationRequired(needsVerification)
-      if (needsVerification) setVerificationOpen(true)
       setError(requestError.message || 'Unable to place your order. Please try again.')
       setReviewingOrder(false)
     } finally {
@@ -142,14 +129,6 @@ function Cart() {
     setError('')
   }
 
-  function updateVerifiedUser(updatedUser) {
-    setAuth({ user: updatedUser })
-    if (updatedUser.phoneVerified) {
-      setVerificationRequired(false)
-      setError('')
-    }
-  }
-
   return (
     <div className="store-page store-cart-page">
       <Navbar />
@@ -158,16 +137,6 @@ function Cart() {
           <p className="store-cart-warning" role="status">
             {storageWarning}
           </p>
-        )}
-
-        {user && (
-          <AccountVerification
-            user={user}
-            onUserUpdate={updateVerifiedUser}
-            isOpen={verificationOpen}
-            onClose={() => setVerificationOpen(false)}
-            showTrigger={false}
-          />
         )}
 
         {confirmedOrder ? (
@@ -354,7 +323,7 @@ function Cart() {
                     </>
                   )}
 
-                  {error && !reviewingOrder && !submitting && user && !verificationRequired && (
+                  {error && !reviewingOrder && !submitting && user && (
                     <p className="store-checkout-error" role="alert">
                       <AlertCircle size={17} /> {error}
                     </p>

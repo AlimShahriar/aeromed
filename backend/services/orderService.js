@@ -78,19 +78,11 @@ export async function createCustomerOrder({
   return prisma.$transaction(async (tx) => {
     const customer = await tx.user.findUnique({
       where: { id: customerId },
-      select: { phoneVerifiedAt: true },
+      select: { id: true },
     })
     if (!customer) {
       const error = new Error('Invalid customer account.')
       error.statusCode = 401
-      throw error
-    }
-    if (!customer.phoneVerifiedAt) {
-      const error = new Error(
-        'Verify your phone number before placing an order.',
-      )
-      error.statusCode = 403
-      error.code = 'VERIFICATION_REQUIRED'
       throw error
     }
 
