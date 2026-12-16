@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import {
   AlertCircle,
-  ArrowLeft,
   Banknote,
   ChevronDown,
   ChevronUp,
@@ -15,10 +13,10 @@ import {
   RefreshCw,
   Save,
   Search,
-  ShieldCheck,
   User,
 } from 'lucide-react'
 
+import AdminLayout from '../components/AdminLayout'
 import {
   getAdminOrderById,
   getAdminOrders,
@@ -182,34 +180,11 @@ function AdminOrders() {
   ).length
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="bg-slate-950 text-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex items-center justify-between">
-          <div>
-            <div className="flex items-center gap-2 text-blue-400">
-              <ShieldCheck size={19} />
-              <span className="text-sm font-semibold">
-                AeroMed Administration
-              </span>
-            </div>
-            <h1 className="text-2xl font-bold mt-2">Manage Orders</h1>
-            <p className="text-slate-400 text-sm mt-1">
-              Review customer orders, inspect details, and update fulfillment
-              status.
-            </p>
-          </div>
-
-          <Link
-            to="/dashboard"
-            className="flex items-center gap-2 text-sm text-slate-300 hover:text-white"
-          >
-            <ArrowLeft size={17} />
-            Dashboard
-          </Link>
-        </div>
-      </header>
-
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+    <AdminLayout
+      title="Customer orders"
+      subtitle="Review customer orders, inspect details, and update fulfilment status."
+    >
+      <div className="admin-orders">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
           <div className="bg-white border border-slate-200 rounded-xl p-5">
             <p className="text-sm text-slate-500">Matching orders</p>
@@ -564,8 +539,8 @@ function AdminOrders() {
             </div>
           )}
         </div>
-      </main>
-    </div>
+      </div>
+    </AdminLayout>
   )
 }
 

@@ -63,13 +63,38 @@ export async function searchMedicines(
   }
 }
 
+export async function listMedicineCategories(prismaClient = prisma) {
+  const rows = await prismaClient.medicine.findMany({
+    where: { isActive: true },
+    select: { category: true },
+    distinct: ['category'],
+    orderBy: { category: 'asc' },
+  })
+
+  return rows
+    .map(({ category }) => category)
+    .filter((category) => typeof category === 'string' && category.trim())
+}
+
+export async function findPublicMedicineById(id, prismaClient = prisma) {
+  const medicine = await prismaClient.medicine.findFirst({
+    where: { id, isActive: true },
+  })
+  return formatMedicine(medicine)
+}
+
 // Admin: retrieve all medicines, including inactive ones
 export async function getInventory(
   query = '',
   limit = 20,
-  offset = 0
+  offset = 0,
+  status = 'all'
 ) {
   const where = {}
+
+  if (status === 'active') where.isActive = true
+  if (status === 'inactive') where.isActive = false
+  if (status === 'out-of-stock') where.stockQuantity = 0
 
   if (query) {
     where.OR = [
@@ -117,6 +142,29 @@ export async function updateInventory(medicineId, updates) {
       return null
     }
 
+    throw error
+  }
+}
+
+export async function createMedicineRecord(medicineData) {
+  const medicine = await prisma.medicine.create({
+    data: {
+      ...medicineData,
+      source: 'admin',
+    },
+  })
+  return formatMedicine(medicine)
+}
+
+export async function updateMedicineRecord(medicineId, updates) {
+  try {
+    const medicine = await prisma.medicine.update({
+      where: { id: medicineId },
+      data: updates,
+    })
+    return formatMedicine(medicine)
+  } catch (error) {
+    if (error.code === 'P2025') return null
     throw error
   }
 }

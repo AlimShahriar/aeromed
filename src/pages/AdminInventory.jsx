@@ -1,417 +1,453 @@
-
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import {
-  ArrowLeft,
-  Search,
-  Package,
-  Save,
-  RefreshCw,
   ChevronLeft,
   ChevronRight,
-  ShieldCheck,
+  Edit3,
+  Plus,
+  RefreshCw,
+  Search,
+  X,
 } from 'lucide-react'
 
+import AdminLayout from '../components/AdminLayout'
 import {
+  createMedicine,
   getAdminInventory,
-  updateMedicineInventory,
+  updateMedicine,
 } from '../services/adminInventoryService'
 
 const LIMIT = 20
 
-function buildMedicineDraft(medicine) {
+const EMPTY_MEDICINE = {
+  name: '',
+  genericName: '',
+  strength: '',
+  dosageForm: 'Other',
+  category: 'Uncategorized',
+  description: '',
+  manufacturer: '',
+  price: '',
+  stockQuantity: '0',
+  isActive: true,
+}
+
+function buildDraft(medicine) {
   return {
+    name: medicine.name || '',
+    genericName: medicine.genericName || '',
+    strength: medicine.strength || '',
+    dosageForm: medicine.dosageForm || '',
+    category: medicine.category || '',
+    description: medicine.description || '',
+    manufacturer: medicine.manufacturer || '',
     price: medicine.price ?? '',
     stockQuantity: medicine.stockQuantity ?? 0,
-    isActive: medicine.isActive ?? true,
+    isActive: Boolean(medicine.isActive),
   }
+}
+
+function preparePayload(draft) {
+  const price = draft.price === '' ? null : Number(draft.price)
+  const stockQuantity = Number(draft.stockQuantity)
+
+  if (price !== null && (!Number.isFinite(price) || price < 0)) {
+    throw new Error('Price must be a non-negative number.')
+  }
+  if (!Number.isSafeInteger(stockQuantity) || stockQuantity < 0) {
+    throw new Error('Stock must be a non-negative whole number.')
+  }
+
+  return {
+    ...draft,
+    price,
+    stockQuantity,
+  }
+}
+
+function MedicineForm({ medicine, onClose, onSave, saving }) {
+  const [draft, setDraft] = useState(() =>
+    medicine ? buildDraft(medicine) : { ...EMPTY_MEDICINE }
+  )
+  const [error, setError] = useState('')
+
+  const change = (field, value) => {
+    setDraft((current) => ({ ...current, [field]: value }))
+  }
+
+  const submit = async (event) => {
+    event.preventDefault()
+    setError('')
+    try {
+      await onSave(preparePayload(draft))
+    } catch (saveError) {
+      setError(saveError.message || 'Unable to save this medicine.')
+    }
+  }
+
+  return (
+    <div className="admin-modal-backdrop" role="presentation">
+      <section
+        className="admin-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="medicine-form-title"
+      >
+        <div className="admin-panel-heading">
+          <div>
+            <p className="admin-eyebrow">{medicine ? 'Catalogue record' : 'New record'}</p>
+            <h2 id="medicine-form-title">
+              {medicine ? 'Edit medicine' : 'Add medicine'}
+            </h2>
+          </div>
+          <button
+            type="button"
+            className="admin-button secondary"
+            onClick={onClose}
+            aria-label="Close medicine form"
+          >
+            <X size={17} />
+          </button>
+        </div>
+        <form className="admin-panel-body admin-form" onSubmit={submit}>
+          <div className="admin-form-grid">
+            <label>
+              Medicine name
+              <input
+                autoFocus
+                required
+                maxLength={160}
+                value={draft.name}
+                onChange={(event) => change('name', event.target.value)}
+              />
+            </label>
+            <label>
+              Generic name
+              <input
+                required
+                maxLength={160}
+                value={draft.genericName}
+                onChange={(event) => change('genericName', event.target.value)}
+              />
+            </label>
+            <label>
+              Strength
+              <input
+                maxLength={80}
+                value={draft.strength}
+                onChange={(event) => change('strength', event.target.value)}
+              />
+            </label>
+            <label>
+              Dosage form
+              <input
+                maxLength={80}
+                value={draft.dosageForm}
+                onChange={(event) => change('dosageForm', event.target.value)}
+              />
+            </label>
+            <label>
+              Category
+              <input
+                maxLength={120}
+                value={draft.category}
+                onChange={(event) => change('category', event.target.value)}
+              />
+            </label>
+            <label>
+              Manufacturer
+              <input
+                maxLength={160}
+                value={draft.manufacturer}
+                onChange={(event) => change('manufacturer', event.target.value)}
+              />
+            </label>
+            <label>
+              Price (৳)
+              <input
+                type="number"
+                min="0"
+                max="99999999.99"
+                step="0.01"
+                value={draft.price}
+                onChange={(event) => change('price', event.target.value)}
+              />
+            </label>
+            <label>
+              Stock quantity
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={draft.stockQuantity}
+                onChange={(event) => change('stockQuantity', event.target.value)}
+              />
+            </label>
+            <label>
+              Catalogue status
+              <select
+                value={String(draft.isActive)}
+                onChange={(event) => change('isActive', event.target.value === 'true')}
+              >
+                <option value="true">Active</option>
+                <option value="false">Inactive</option>
+              </select>
+            </label>
+            <label className="span-two">
+              Description
+              <textarea
+                maxLength={2000}
+                value={draft.description}
+                onChange={(event) => change('description', event.target.value)}
+              />
+            </label>
+          </div>
+
+          {error && <p className="admin-notice error" role="alert">{error}</p>}
+
+          <div className="admin-modal-footer">
+            <button type="button" className="admin-button secondary" onClick={onClose}>
+              Cancel
+            </button>
+            <button type="submit" className="admin-button" disabled={saving}>
+              {saving ? 'Saving…' : medicine ? 'Save changes' : 'Create medicine'}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  )
 }
 
 function AdminInventory() {
   const [medicines, setMedicines] = useState([])
-  const [drafts, setDrafts] = useState({})
   const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
   const [page, setPage] = useState(0)
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
-  const [savingId, setSavingId] = useState(null)
+  const [saving, setSaving] = useState(false)
+  const [editingMedicine, setEditingMedicine] = useState(null)
+  const [addingMedicine, setAddingMedicine] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const totalPages = Math.max(1, Math.ceil(total / LIMIT))
 
-  const loadInventory = useCallback(async () => {
+  const loadInventory = useCallback(async (isCurrent = () => true) => {
     setLoading(true)
     setError('')
-
     try {
       const data = await getAdminInventory(
         search,
         LIMIT,
-        page * LIMIT
+        page * LIMIT,
+        statusFilter
       )
-
-      setMedicines(data.medicines || [])
-      setTotal(data.total || 0)
-
-      const initialDrafts = {}
-
-      for (const medicine of data.medicines || []) {
-        initialDrafts[medicine._id] = buildMedicineDraft(medicine)
+      if (isCurrent()) {
+        setMedicines(data.medicines || [])
+        setTotal(data.total || 0)
       }
-
-      setDrafts(initialDrafts)
-    } catch (err) {
-      setError(err.message)
+    } catch (requestError) {
+      if (isCurrent()) {
+        setError(requestError.message || 'Unable to load inventory.')
+      }
     } finally {
-      setLoading(false)
+      if (isCurrent()) setLoading(false)
     }
-  }, [search, page])
+  }, [page, search, statusFilter])
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      loadInventory()
-    }, 350)
-
-    return () => clearTimeout(timer)
+    let active = true
+    const timer = setTimeout(() => loadInventory(() => active), 250)
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
   }, [loadInventory])
 
-  const updateDraft = (id, field, value) => {
-    setDrafts((previous) => ({
-      ...previous,
-      [id]: {
-        ...previous[id],
-        [field]: value,
-      },
-    }))
-  }
-
-  const saveMedicine = async (id) => {
-    const draft = drafts[id]
-
-    if (!draft) return
-
-    const price =
-      draft.price === '' ? null : Number(draft.price)
-
-    const stockQuantity = Number(draft.stockQuantity)
-
-    if (
-      price !== null &&
-      (!Number.isFinite(price) || price < 0)
-    ) {
-      setError('Price must be a valid non-negative number.')
-      return
-    }
-
-    if (
-      !Number.isInteger(stockQuantity) ||
-      stockQuantity < 0
-    ) {
-      setError('Stock must be a non-negative whole number.')
-      return
-    }
-
-    setSavingId(id)
+  const saveMedicine = async (draft) => {
+    setSaving(true)
     setError('')
-    setMessage('')
-
     try {
-      const data = await updateMedicineInventory(id, {
-        price,
-        stockQuantity,
-        isActive: draft.isActive,
-      })
-
-      if (data?.medicine) {
-        const updatedMedicine = data.medicine
-
-        setMedicines((previous) =>
-          previous.map((item) =>
-            item._id === id ? updatedMedicine : item
-          )
-        )
-
-        setDrafts((previous) => ({
-          ...previous,
-          [id]: buildMedicineDraft(updatedMedicine),
-        }))
-      } else {
-        await loadInventory()
-      }
-
-      setMessage(data?.message || 'Inventory updated successfully.')
-    } catch (err) {
-      setError(err.message)
+      const response = editingMedicine
+        ? await updateMedicine(editingMedicine._id, draft)
+        : await createMedicine(draft)
+      setMessage(response.message || 'Medicine record saved.')
+      setEditingMedicine(null)
+      setAddingMedicine(false)
+      if (!editingMedicine && page !== 0) setPage(0)
+      await loadInventory()
     } finally {
-      setSavingId(null)
+      setSaving(false)
     }
   }
-
-  const totalPages = Math.max(1, Math.ceil(total / LIMIT))
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="bg-slate-950 text-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex items-center justify-between">
-          <div>
-            <div className="flex items-center gap-2 text-blue-400">
-              <ShieldCheck size={19} />
-              <span className="text-sm font-semibold">AeroMed Administration</span>
-            </div>
-            <h1 className="text-2xl font-bold mt-2">
-              Medicine Inventory
-            </h1>
-            <p className="text-slate-400 text-sm mt-1">
-              Manage catalogue prices, stock and availability.
-            </p>
-          </div>
+    <AdminLayout
+      title="Medicine inventory"
+      subtitle="Search the live catalogue, manage pricing and stock, or maintain medicine details."
+    >
+      {error && <div className="admin-notice error" role="alert">{error}</div>}
+      {message && <div className="admin-notice" role="status">{message}</div>}
 
-          <Link
-            to="/dashboard"
-            className="flex items-center gap-2 text-sm text-slate-300 hover:text-white"
+      <div className="admin-stat-grid">
+        <article className="admin-stat">
+          <span className="admin-stat-label">Matching records</span>
+          <strong className="admin-stat-value">{total.toLocaleString()}</strong>
+          <span className="admin-stat-note">Matches current search</span>
+        </article>
+        <article className="admin-stat">
+          <span className="admin-stat-label">Loaded on this page</span>
+          <strong className="admin-stat-value">{loading ? '—' : medicines.length}</strong>
+          <span className="admin-stat-note">Database results</span>
+        </article>
+        <article className="admin-stat">
+          <span className="admin-stat-label">Page</span>
+          <strong className="admin-stat-value">{page + 1}</strong>
+          <span className="admin-stat-note">of {totalPages}</span>
+        </article>
+        <article className="admin-stat admin-stat-action">
+          <span className="admin-stat-label">Catalogue maintenance</span>
+          <button
+            type="button"
+            className="admin-button"
+            onClick={() => {
+              setMessage('')
+              setAddingMedicine(true)
+            }}
           >
-            <ArrowLeft size={17} />
-            Dashboard
-          </Link>
+            <Plus size={16} /> Add medicine
+          </button>
+        </article>
+      </div>
+
+      <div className="admin-toolbar">
+        <div className="admin-search-field">
+          <Search size={17} aria-hidden="true" />
+          <input
+            className="admin-filter-control"
+            type="search"
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value)
+              setPage(0)
+            }}
+            placeholder="Search name, generic, manufacturer or strength"
+            aria-label="Search medicine inventory"
+          />
         </div>
-      </header>
+        <select
+          className="admin-filter-control admin-inventory-status-filter"
+          value={statusFilter}
+          onChange={(event) => {
+            setStatusFilter(event.target.value)
+            setPage(0)
+          }}
+          aria-label="Filter inventory by status"
+        >
+          <option value="all">All statuses</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+          <option value="out-of-stock">Out of stock</option>
+        </select>
+        <button
+          type="button"
+          className="admin-button secondary"
+          onClick={() => loadInventory()}
+          disabled={loading}
+        >
+          <RefreshCw size={15} /> Refresh
+        </button>
+      </div>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-          <div className="bg-white border border-slate-200 rounded-xl p-5">
-            <p className="text-sm text-slate-500">Catalogue records</p>
-            <p className="text-2xl font-bold text-slate-900 mt-1">
-              {total.toLocaleString()}
-            </p>
-          </div>
-
-          <div className="bg-white border border-slate-200 rounded-xl p-5">
-            <p className="text-sm text-slate-500">Loaded on this page</p>
-            <p className="text-2xl font-bold text-slate-900 mt-1">
-              {medicines.length}
-            </p>
-          </div>
-
-          <div className="bg-white border border-slate-200 rounded-xl p-5">
-            <p className="text-sm text-slate-500">Current page</p>
-            <p className="text-2xl font-bold text-slate-900 mt-1">
-              {page + 1} / {totalPages}
-            </p>
-          </div>
+      <section className="admin-panel" aria-label="Medicine inventory records">
+        <div className="admin-panel-heading">
+          <h2>Catalogue records</h2>
+          <span className="admin-stat-note">
+            {total.toLocaleString()} matching records
+          </span>
         </div>
-
-        <div className="bg-white border border-slate-200 rounded-xl p-4 mb-6">
-          <div className="relative">
-            <Search
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-              size={19}
-            />
-            <input
-              type="text"
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value)
-                setPage(0)
-              }}
-              placeholder="Search by medicine, generic name or manufacturer..."
-              className="w-full border border-slate-200 rounded-lg pl-10 pr-4 py-3 outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-        </div>
-
-        {error && (
-          <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-4 mb-4">
-            {error}
+        {loading ? (
+          <p className="admin-empty" aria-live="polite">Loading medicine records…</p>
+        ) : medicines.length === 0 ? (
+          <p className="admin-empty">No medicine records match this search.</p>
+        ) : (
+          <div className="admin-medicine-list">
+            {medicines.map((medicine) => (
+              <article className="admin-medicine-row" key={medicine._id}>
+                <div className="admin-medicine-copy">
+                  <h3>{medicine.name}</h3>
+                  <p>{medicine.genericName}</p>
+                  <div className="admin-medicine-tags">
+                    <span>{medicine.strength || 'Strength not listed'}</span>
+                    <span>{medicine.dosageForm || 'Form not listed'}</span>
+                    <span>{medicine.category || 'Uncategorized'}</span>
+                    <span>{medicine.manufacturer || 'Manufacturer not listed'}</span>
+                  </div>
+                </div>
+                <div className="admin-medicine-values">
+                  <span>{medicine.price == null ? 'Price not set' : `৳${Number(medicine.price).toFixed(2)}`}</span>
+                  <span className={medicine.stockQuantity < 1 ? 'is-out-of-stock' : ''}>
+                    {medicine.stockQuantity} in stock
+                  </span>
+                  <span className={`admin-status${medicine.isActive ? '' : ' muted'}`}>
+                    {medicine.isActive ? 'Active' : 'Inactive'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="admin-button secondary admin-medicine-edit"
+                  onClick={() => {
+                    setMessage('')
+                    setEditingMedicine(medicine)
+                  }}
+                  aria-label={`Edit ${medicine.name}`}
+                >
+                  <Edit3 size={15} />
+                  Edit
+                </button>
+              </article>
+            ))}
           </div>
         )}
-
-        {message && (
-          <div className="bg-green-50 border border-green-200 text-green-700 rounded-lg p-4 mb-4">
-            {message}
-          </div>
-        )}
-
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Package size={19} className="text-blue-600" />
-              <h2 className="font-semibold text-slate-900">
-                Medicine Records
-              </h2>
-            </div>
-
+        <div className="admin-pagination">
+          <span>
+            Showing {total === 0 ? 0 : page * LIMIT + 1}–{Math.min((page + 1) * LIMIT, total)} of {total}
+          </span>
+          <div className="admin-pagination-actions">
             <button
-              onClick={loadInventory}
-              disabled={loading}
-              className="flex items-center gap-2 text-sm text-slate-600 hover:text-blue-600 disabled:opacity-50"
+              type="button"
+              className="admin-button secondary"
+              onClick={() => setPage((current) => Math.max(0, current - 1))}
+              disabled={page === 0 || loading}
+              aria-label="Previous inventory page"
             >
-              <RefreshCw size={16} />
-              Refresh
+              <ChevronLeft size={17} />
+            </button>
+            <button
+              type="button"
+              className="admin-button secondary"
+              onClick={() => setPage((current) => Math.min(totalPages - 1, current + 1))}
+              disabled={page >= totalPages - 1 || loading}
+              aria-label="Next inventory page"
+            >
+              <ChevronRight size={17} />
             </button>
           </div>
-
-          {loading ? (
-            <div className="p-12 text-center text-slate-500">
-              Loading inventory...
-            </div>
-          ) : medicines.length === 0 ? (
-            <div className="p-12 text-center text-slate-500">
-              No medicines found.
-            </div>
-          ) : (
-            <div className="divide-y divide-slate-100">
-              {medicines.map((medicine) => {
-                const draft = drafts[medicine._id]
-
-                if (!draft) return null
-
-                return (
-                  <div
-                    key={medicine._id}
-                    className="p-5"
-                  >
-                    <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
-                      <div className="flex-1 min-w-0">
-                        <h3 className="font-semibold text-slate-900">
-                          {medicine.name}
-                        </h3>
-
-                        <p className="text-sm text-slate-500 mt-1">
-                          {medicine.genericName || 'Generic name unavailable'}
-                        </p>
-
-                        <div className="flex flex-wrap gap-2 mt-2 text-xs text-slate-500">
-                          {medicine.strength && (
-                            <span className="bg-slate-100 px-2 py-1 rounded">
-                              {medicine.strength}
-                            </span>
-                          )}
-
-                          {medicine.dosageForm && (
-                            <span className="bg-slate-100 px-2 py-1 rounded">
-                              {medicine.dosageForm}
-                            </span>
-                          )}
-
-                          {medicine.manufacturer && (
-                            <span className="bg-slate-100 px-2 py-1 rounded">
-                              {medicine.manufacturer}
-                            </span>
-                          )}
-                        </div>
-
-                        <p className="text-xs text-slate-400 mt-2">
-                          Source MRP: {medicine.sourceMrp != null
-                            ? `৳${medicine.sourceMrp}`
-                            : 'Not available'}
-                        </p>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 lg:w-3/5">
-                        <label className="text-xs text-slate-500">
-                          AeroMed price (৳)
-                          <input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            value={draft.price}
-                            onChange={(event) =>
-                              updateDraft(
-                                medicine._id,
-                                'price',
-                                event.target.value
-                              )
-                            }
-                            placeholder="Not set"
-                            className="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-900"
-                          />
-                        </label>
-
-                        <label className="text-xs text-slate-500">
-                          Stock quantity
-                          <input
-                            type="number"
-                            min="0"
-                            step="1"
-                            value={draft.stockQuantity}
-                            onChange={(event) =>
-                              updateDraft(
-                                medicine._id,
-                                'stockQuantity',
-                                event.target.value
-                              )
-                            }
-                            className="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-900"
-                          />
-                        </label>
-
-                        <label className="text-xs text-slate-500">
-                          Catalogue status
-                          <select
-                            value={String(draft.isActive)}
-                            onChange={(event) =>
-                              updateDraft(
-                                medicine._id,
-                                'isActive',
-                                event.target.value === 'true'
-                              )
-                            }
-                            className="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-900 bg-white"
-                          >
-                            <option value="true">Active</option>
-                            <option value="false">Inactive</option>
-                          </select>
-                        </label>
-                      </div>
-                    </div>
-
-                    <div className="flex justify-end mt-4">
-                      <button
-                        onClick={() => saveMedicine(medicine._id)}
-                        disabled={savingId === medicine._id}
-                        className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-medium px-4 py-2 rounded-lg"
-                      >
-                        <Save size={16} />
-                        {savingId === medicine._id ? 'Saving...' : 'Save changes'}
-                      </button>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-
-          <div className="px-5 py-4 border-t border-slate-200 flex items-center justify-between">
-            <p className="text-sm text-slate-500">
-              Showing {total === 0 ? 0 : page * LIMIT + 1}
-              {' '}to {Math.min((page + 1) * LIMIT, total)}
-              {' '}of {total.toLocaleString()}
-            </p>
-
-            <div className="flex gap-2">
-              <button
-                onClick={() => setPage((current) => Math.max(0, current - 1))}
-                disabled={page === 0 || loading}
-                className="p-2 border border-slate-200 rounded-lg disabled:opacity-30"
-              >
-                <ChevronLeft size={18} />
-              </button>
-
-              <button
-                onClick={() =>
-                  setPage((current) =>
-                    Math.min(totalPages - 1, current + 1)
-                  )
-                }
-                disabled={page >= totalPages - 1 || loading}
-                className="p-2 border border-slate-200 rounded-lg disabled:opacity-30"
-              >
-                <ChevronRight size={18} />
-              </button>
-            </div>
-          </div>
         </div>
-      </main>
-    </div>
+      </section>
+
+      {(addingMedicine || editingMedicine) && (
+        <MedicineForm
+          medicine={editingMedicine}
+          saving={saving}
+          onClose={() => {
+            setAddingMedicine(false)
+            setEditingMedicine(null)
+          }}
+          onSave={saveMedicine}
+        />
+      )}
+    </AdminLayout>
   )
 }
 

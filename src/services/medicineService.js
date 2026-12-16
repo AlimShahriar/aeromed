@@ -1,6 +1,25 @@
 
 const API_URL = '/api/medicines'
 
+async function readApiResponse(response, fallbackMessage) {
+  let data
+  try {
+    data = await response.json()
+  } catch {
+    data = {}
+  }
+
+  if (!response.ok) {
+    const error = new Error(
+      data.message || `${fallbackMessage} (HTTP ${response.status})`
+    )
+    error.status = response.status
+    throw error
+  }
+
+  return data
+}
+
 export const getMedicines = async (
   query = '',
   category = 'All',
@@ -21,19 +40,15 @@ export const getMedicines = async (
   params.append('offset', offset)
 
   const response = await fetch(`${API_URL}?${params.toString()}`)
+  return readApiResponse(response, 'Failed to fetch medicines')
+}
 
-  let data
-  try {
-    data = await response.json()
-  } catch {
-    data = {}
-  }
+export async function getMedicineCategories() {
+  const response = await fetch(`${API_URL}/categories`)
+  return readApiResponse(response, 'Failed to fetch medicine categories')
+}
 
-  if (!response.ok) {
-    throw new Error(
-      data.message || `Failed to fetch medicines (HTTP ${response.status})`
-    )
-  }
-
-  return data
+export async function getMedicineDetails(id) {
+  const response = await fetch(`${API_URL}/${encodeURIComponent(id)}`)
+  return readApiResponse(response, 'Failed to fetch medicine details')
 }

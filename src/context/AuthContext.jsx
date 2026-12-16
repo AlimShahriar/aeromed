@@ -3,63 +3,91 @@ import {
   createContext,
   useContext,
   useEffect,
+  useCallback,
   useState,
 } from 'react'
 
-import { getCurrentUser } from '../services/authService'
+import { getCurrentUser, logoutUser } from '../services/authService'
 
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [sessionWarning, setSessionWarning] = useState('')
 
   // Restore the session when the application starts
   useEffect(() => {
+    let cancelled = false
+    try {
+      localStorage.removeItem('aeromedToken')
+      localStorage.removeItem('aeromedUser')
+    } catch {
+      // Session security does not depend on browser localStorage.
+    }
+
     const restoreSession = async () => {
-      const token = localStorage.getItem('aeromedToken')
-
-      if (!token) {
-        setLoading(false)
-        return
-      }
-
       try {
-        const currentUser = await getCurrentUser(token)
-        setUser(currentUser)
+        const currentUser = await getCurrentUser()
+        if (!cancelled) {
+          setUser(currentUser)
+          setSessionWarning('')
+        }
       } catch (err) {
         if (err?.status === 401 || err?.status === 403) {
-          localStorage.removeItem('aeromedToken')
-          localStorage.removeItem('aeromedUser')
+          if (!cancelled) {
+            setUser(null)
+            setSessionWarning('')
+          }
+        } else if (!cancelled) {
+          setUser(null)
+          setSessionWarning(
+            'Your session could not be verified right now. Some account actions may be unavailable.'
+          )
         }
-        setUser(null)
       } finally {
-        setLoading(false)
+        if (!cancelled) setLoading(false)
       }
     }
 
     restoreSession()
+
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   // Update authentication state after login or registration
-  const setAuth = (data) => {
-    localStorage.setItem('aeromedToken', data.token)
-    localStorage.setItem('aeromedUser', JSON.stringify(data.user))
+  const setAuth = useCallback((data) => {
     setUser(data.user)
-  }
+    setSessionWarning('')
+    try {
+      localStorage.removeItem('aeromedToken')
+      localStorage.removeItem('aeromedUser')
+    } catch {
+      // HttpOnly cookies remain authoritative.
+    }
+  }, [])
 
   // Clear authentication data
-  const logout = () => {
-    localStorage.removeItem('aeromedToken')
-    localStorage.removeItem('aeromedUser')
+  const logout = useCallback(() => {
     setUser(null)
-  }
+    setSessionWarning('')
+    try {
+      localStorage.removeItem('aeromedToken')
+      localStorage.removeItem('aeromedUser')
+    } catch {
+      // HttpOnly cookies are cleared by the server.
+    }
+    logoutUser().catch(() => {})
+  }, [])
 
   return (
     <AuthContext.Provider
       value={{
         user,
         loading,
+        sessionWarning,
         isAuthenticated: !!user,
         setAuth,
         logout,

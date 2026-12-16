@@ -1,55 +1,84 @@
-
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Plane, Menu } from 'lucide-react'
+import {
+  Menu,
+  ShoppingBag,
+  UserRound,
+  X,
+} from 'lucide-react'
+import { useAuth } from '../context/AuthContext'
+import { useCart } from '../context/CartContext'
 
 function Navbar() {
+  const [menuOpen, setMenuOpen] = useState(false)
+  const { user, sessionWarning } = useAuth()
+  const { cartCount } = useCart()
+
   return (
-    <nav className="w-full bg-white border-b border-slate-200">
-      <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
-
-        {/* Brand */}
-        <Link to="/" className="flex items-center gap-2">
-          <div className="bg-blue-600 text-white p-2 rounded-lg">
-            <Plane size={23} />
-          </div>
-
-          <span className="text-2xl font-bold tracking-tight text-slate-900">
-            Aero<span className="text-blue-600">Med</span>
+    <header className="site-header">
+      <nav className="main-nav" aria-label="Main navigation">
+        <Link to="/" className="brand-lockup" aria-label="AeroMed home">
+          <span className="brand-wordmark">
+            Aero<span>Med</span>
           </span>
         </Link>
 
-        {/* Navigation links */}
-        <div className="hidden md:flex items-center gap-9 text-sm font-medium text-slate-600">
-          <a href="#home" className="hover:text-blue-600 transition">Home</a>
-          <a href="#about" className="hover:text-blue-600 transition">About</a>
-          <a href="#how-it-works" className="hover:text-blue-600 transition">How It Works</a>
-          <a href="#contact" className="hover:text-blue-600 transition">Contact</a>
+        <div className="desktop-nav-links">
+          <Link to="/medicines">Medicines</Link>
+          <Link to="/about">About</Link>
         </div>
 
-        {/* Authentication */}
-        <div className="hidden md:flex items-center gap-3">
+        <div className="nav-actions">
           <Link
-            to="/login"
-            className="px-4 py-2 text-sm font-semibold text-slate-700 hover:text-blue-600"
+            to={user ? '/dashboard' : '/login'}
+            className="nav-account"
+            aria-label={user ? 'Open account' : 'Sign in'}
           >
-            Login
+            <UserRound size={18} />
+            <span>{user ? 'Account' : 'Sign in'}</span>
           </Link>
-
           <Link
-            to="/register"
-            className="px-5 py-2.5 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition"
+            to="/cart"
+            className="nav-cart"
+            aria-label={`Cart, ${cartCount} items`}
           >
-            Sign Up
+            <ShoppingBag size={19} />
+            <span className="cart-label">Cart</span>
+            <span className="cart-count">{cartCount}</span>
+          </Link>
+          <button
+            type="button"
+            className="mobile-menu-toggle"
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={menuOpen}
+            aria-controls="mobile-navigation"
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            {menuOpen ? <X size={21} /> : <Menu size={21} />}
+          </button>
+        </div>
+      </nav>
+
+      {sessionWarning && (
+        <p className="nav-session-warning" role="status">
+          {sessionWarning}
+        </p>
+      )}
+
+      {menuOpen && (
+        <div className="mobile-nav-panel" id="mobile-navigation">
+          <Link to="/medicines" onClick={() => setMenuOpen(false)}>
+            Medicines
+          </Link>
+          <Link to="/register" onClick={() => setMenuOpen(false)}>
+            Create an account
+          </Link>
+          <Link to="/about" onClick={() => setMenuOpen(false)}>
+            About AeroMed
           </Link>
         </div>
-
-        {/* Mobile menu icon */}
-        <button className="md:hidden text-slate-700">
-          <Menu size={25} />
-        </button>
-
-      </div>
-    </nav>
+      )}
+    </header>
   )
 }
 

@@ -5,6 +5,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
+    "admin:bootstrap": "node scripts/bootstrapSuperAdmin.js",
     "seed:medicines": "node scripts/seedMedicines.js",
     "import:bdmeddata": "node scripts/importBDMedData.js",
     "build": "prisma7 generate --config prisma7.config.ts"

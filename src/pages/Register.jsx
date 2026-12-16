@@ -1,6 +1,6 @@
 
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   Plane,
   ArrowLeft,
@@ -14,8 +14,9 @@ import { useAuth } from '../context/AuthContext'
 import { registerUser } from '../services/authService'
 
 function Register() {
-    const { setAuth } = useAuth()
+  const { setAuth } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -27,11 +28,18 @@ function Register() {
     setError('')
 
     const formData = new FormData(event.currentTarget)
+    const enteredPhone = String(formData.get('phone') || '').trim()
+    const phoneDigits = enteredPhone.replace(/\D/g, '')
+    const normalizedPhone = phoneDigits.startsWith('880')
+      ? `+${phoneDigits}`
+      : phoneDigits.startsWith('0')
+        ? `+880${phoneDigits.slice(1)}`
+        : `+880${phoneDigits}`
 
     const userData = {
       name: formData.get('name'),
       email: formData.get('email'),
-      phone: formData.get('phone'),
+      phone: normalizedPhone,
       address: formData.get('address'),
       password: formData.get('password'),
     }
@@ -40,9 +48,17 @@ function Register() {
       const data = await registerUser(userData)
 
       // Store authentication data
-setAuth(data)
+      setAuth(data)
 
-      navigate('/dashboard')
+      const returnLocation = location.state?.from
+      const returnPath = returnLocation?.pathname
+      const destination =
+        typeof returnPath === 'string' &&
+        returnPath.startsWith('/') &&
+        !returnPath.startsWith('//')
+          ? `${returnPath}${returnLocation.search || ''}${returnLocation.hash || ''}`
+          : '/dashboard'
+      navigate(destination, { replace: true })
     } catch (err) {
       setError(err.message)
     } finally {
@@ -51,7 +67,7 @@ setAuth(data)
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center px-6 py-12">
+    <div className="auth-page min-h-screen bg-slate-50 flex items-center justify-center px-6 py-12">
       <div className="w-full max-w-lg">
 
         <Link
@@ -62,7 +78,7 @@ setAuth(data)
           Back to homepage
         </Link>
 
-        <div className="bg-white border border-slate-200 rounded-2xl p-8 shadow-sm">
+        <div className="auth-card bg-white border border-slate-200 rounded-2xl p-8 shadow-sm">
 
           <div className="flex items-center gap-2 mb-8">
             <div className="bg-blue-600 text-white p-2 rounded-lg">
@@ -78,13 +94,13 @@ setAuth(data)
           </h1>
 
           <p className="text-slate-500 mb-8">
-            Register to access AeroMed's medicine delivery platform.
+            Create an account to save your cart and manage medicine orders.
           </p>
 
           <form onSubmit={handleRegister} className="space-y-5">
 
             <div>
-              <label className="block text-sm font-semibold text-slate-700 mb-2">
+              <label htmlFor="register-name" className="block text-sm font-semibold text-slate-700 mb-2">
                 Full Name
               </label>
               <div className="relative">
@@ -92,6 +108,8 @@ setAuth(data)
                 <input
                   type="text"
                   name="name"
+                  id="register-name"
+                  autoComplete="name"
                   placeholder="Enter your full name"
                   required
                   className="w-full border border-slate-200 rounded-lg py-3 pl-10 pr-4 outline-none focus:border-blue-500"
@@ -100,7 +118,7 @@ setAuth(data)
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-slate-700 mb-2">
+              <label htmlFor="register-email" className="block text-sm font-semibold text-slate-700 mb-2">
                 Email Address
               </label>
               <div className="relative">
@@ -108,6 +126,8 @@ setAuth(data)
                 <input
                   type="email"
                   name="email"
+                  id="register-email"
+                  autoComplete="email"
                   placeholder="you@example.com"
                   required
                   className="w-full border border-slate-200 rounded-lg py-3 pl-10 pr-4 outline-none focus:border-blue-500"
@@ -116,29 +136,41 @@ setAuth(data)
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-slate-700 mb-2">
+              <label htmlFor="register-phone" className="block text-sm font-semibold text-slate-700 mb-2">
                 Phone Number
               </label>
               <div className="relative">
                 <Phone size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <span className="absolute left-10 top-1/2 -translate-y-1/2 text-sm text-slate-500 border-r border-slate-200 pr-2">
+                  +880
+                </span>
                 <input
                   type="tel"
                   name="phone"
-                  placeholder="+880 1XXXXXXXXX"
+                  id="register-phone"
+                  autoComplete="tel-national"
+                  inputMode="numeric"
+                  maxLength={14}
+                  placeholder="1XXXXXXXXX"
                   required
-                  className="w-full border border-slate-200 rounded-lg py-3 pl-10 pr-4 outline-none focus:border-blue-500"
+                  className="w-full border border-slate-200 rounded-lg py-3 pl-[5.5rem] pr-4 outline-none focus:border-blue-500"
                 />
               </div>
+              <p className="text-xs text-slate-400 mt-2">
+                Enter a Bangladesh mobile number after +880.
+              </p>
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-slate-700 mb-2">
+              <label htmlFor="register-address" className="block text-sm font-semibold text-slate-700 mb-2">
                 Delivery Address
               </label>
               <div className="relative">
                 <MapPin size={18} className="absolute left-3 top-4 text-slate-400" />
                 <textarea
                   name="address"
+                  id="register-address"
+                  autoComplete="street-address"
                   rows="2"
                   placeholder="Enter your delivery address"
                   required
@@ -148,7 +180,7 @@ setAuth(data)
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-slate-700 mb-2">
+              <label htmlFor="register-password" className="block text-sm font-semibold text-slate-700 mb-2">
                 Password
               </label>
               <div className="relative">
@@ -156,6 +188,8 @@ setAuth(data)
                 <input
                   type="password"
                   name="password"
+                  id="register-password"
+                  autoComplete="new-password"
                   placeholder="Create a password"
                   required
                   minLength={8}
@@ -185,7 +219,7 @@ setAuth(data)
 
           <p className="text-sm text-center text-slate-500 mt-8">
             Already have an account?{' '}
-            <Link to="/login" className="font-semibold text-blue-600 hover:text-blue-700">
+            <Link to="/login" state={location.state} className="font-semibold text-blue-600 hover:text-blue-700">
               Sign in
             </Link>
           </p>

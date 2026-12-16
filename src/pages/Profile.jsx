@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -10,9 +11,11 @@ import {
 } from 'lucide-react'
 
 import { useAuth } from '../context/AuthContext'
+import AccountVerification from '../components/AccountVerification'
 
 function Profile() {
-  const { user, loading } = useAuth()
+  const { user, loading, setAuth } = useAuth()
+  const [verificationOpen, setVerificationOpen] = useState(false)
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -56,7 +59,8 @@ function Profile() {
             Unable to load account details.
           </div>
         ) : (
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6">
+          <>
+            <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6">
             <div className="flex items-center gap-4 pb-6 border-b border-slate-200">
               <div className="w-14 h-14 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-xl font-bold shrink-0">
                 {user.name
@@ -131,7 +135,17 @@ function Profile() {
                 </div>
               </div>
             </div>
-          </div>
+            </div>
+            <div className="mt-6">
+              <AccountVerification
+                user={user}
+                onUserUpdate={(updatedUser) => setAuth({ user: updatedUser })}
+                isOpen={verificationOpen}
+                onOpen={() => setVerificationOpen(true)}
+                onClose={() => setVerificationOpen(false)}
+              />
+            </div>
+          </>
         )}
       </main>
     </div>

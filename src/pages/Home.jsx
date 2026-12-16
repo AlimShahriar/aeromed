@@ -1,22 +1,19 @@
+import '../home.css'
 import Navbar from '../components/Navbar'
 import Hero from '../components/Hero'
-import About from '../components/About'
-import HowItWorks from '../components/HowItWorks'
-import Contact from '../components/Contact'
+import MedicineShowcase from '../components/MedicineShowcase'
 import Footer from '../components/Footer'
 
 function Home() {
   return (
-    <>
+    <div className="aero-home">
       <Navbar />
       <main>
-  <Hero />
-<About />
-<HowItWorks />
-<Contact />
+        <Hero />
+        <MedicineShowcase />
       </main>
       <Footer />
-    </>
+    </div>
   )
 }
 

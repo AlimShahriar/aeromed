@@ -1,16 +1,34 @@
-# React + Vite
+# AeroMed
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+AeroMed is an educational medicine-marketplace project exploring how thoughtful digital services could help people in Bangladesh discover essential products. The current website brings a medicine catalogue, product information, cart, checkout and order management into one place. It is a learning project and does not claim to operate a drone-delivery service.
 
-Currently, two official plugins are available:
+## What customers can do
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Browse and search medicines by name, generic name, manufacturer or category.
+- Review product details and current listing availability.
+- Create an account and verify contact details.
+- Save items in a cart, submit an order using cash on delivery, and review order status from an account.
+- Manage account and contact information.
 
-## React Compiler
+Catalogue availability and order acceptance depend on current inventory and service configuration. AeroMed does not currently offer online payment.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Our mission and vision
 
-## Expanding the ESLint configuration
+The project helps students and aspiring engineers learn interface design, application engineering, database-backed services and responsible product development. We are exploring the long-term possibility of using drone technology to improve access to food, medicines and other essential products, including during emergencies. This is an ambition for the future, not an operational delivery service.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Project image
+
+The drone image below represents the project's concept; it is not evidence of an operating delivery fleet.
+
+![AeroMed drone-delivery concept illustration](public/images/drone-flight.webp)
+
+Product screenshots are not currently included in the repository.
+
+## Technology at a glance
+
+The website uses React and Vite. Its API is built with Express and Prisma, with PostgreSQL as the application database. The repository is hosted on GitHub and the application is configured for Vercel.
+
+## Learn more
+
+- [Explore the AeroMed GitHub repository](https://github.com/AlimShahriar/aeromed)
+- [About AeroMed](https://aeromed-xi.vercel.app/about)

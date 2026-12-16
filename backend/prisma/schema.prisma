@@ -10,6 +10,7 @@ datasource db {
 enum UserRole {
   customer
   admin
+  super_admin
 }
 
 enum OrderStatus {
@@ -38,14 +39,87 @@ model User {
   name     String
   email    String   @unique
   phone    String
+  phoneNormalized String? @unique
   address  String
   password String
   role     UserRole @default(customer)
 
-  orders Order[]
+  emailVerifiedAt                    DateTime?
+  emailVerificationTokenHash         String?   @unique
+  emailVerificationExpiresAt         DateTime?
+  emailVerificationSentAt            DateTime?
+  passwordResetTokenHash             String?   @unique
+  passwordResetExpiresAt             DateTime?
+  passwordResetSentAt                DateTime?
+  phoneVerifiedAt                    DateTime?
+  phoneOtpHash                       String?
+  phoneOtpExpiresAt                  DateTime?
+  phoneOtpSentAt                     DateTime?
+  phoneOtpAttempts                   Int       @default(0)
+
+  orders              Order[]
+  invitationsCreated  AdminInvitation[]    @relation("AdminInvitationInviter")
+  invitationsAccepted AdminInvitation[]    @relation("AdminInvitationAccepter")
+  completedBootstrap  SuperAdminBootstrap? @relation("SuperAdminBootstrapCompletedBy")
+  sessions             AuthSession[]
+  cartItems            CartItem[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([role])
+}
+
+model AuthSession {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model CartItem {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  medicineId String
+  medicine   Medicine @relation(fields: [medicineId], references: [id], onDelete: Cascade)
+  quantity   Int
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([userId, medicineId])
+  @@index([medicineId])
+}
+
+model AdminInvitation {
+  id           String  @id @default(cuid())
+  email        String
+  tokenHash    String  @unique
+  invitedById  String
+  invitedBy    User    @relation("AdminInvitationInviter", fields: [invitedById], references: [id], onDelete: Restrict)
+  acceptedById String?
+  acceptedBy   User?   @relation("AdminInvitationAccepter", fields: [acceptedById], references: [id], onDelete: SetNull)
+
+  createdAt  DateTime  @default(now())
+  expiresAt  DateTime
+  acceptedAt DateTime?
+  revokedAt  DateTime?
+
+  @@index([email, createdAt])
+  @@index([expiresAt])
+}
+
+model SuperAdminBootstrap {
+  id            String    @id
+  completedAt   DateTime?
+  completedById String?   @unique
+  completedBy   User?     @relation("SuperAdminBootstrapCompletedBy", fields: [completedById], references: [id], onDelete: Restrict)
 }
 
 model Medicine {
@@ -58,8 +132,8 @@ model Medicine {
   description  String @default("")
   manufacturer String @default("Unknown manufacturer")
 
-  price                Decimal? @db.Decimal(14, 2)
-  sourceMrp            Decimal? @db.Decimal(14, 2)
+  price     Decimal? @db.Decimal(14, 2)
+  sourceMrp Decimal? @db.Decimal(14, 2)
 
   stockQuantity Int     @default(0)
   isActive      Boolean @default(true)
@@ -68,6 +142,7 @@ model Medicine {
   sourceId String? @unique
 
   orderItems OrderItem[]
+  cartItems  CartItem[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

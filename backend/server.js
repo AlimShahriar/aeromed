@@ -1,15 +1,15 @@
 import express from 'express'
 import cors from 'cors'
 import helmet from 'helmet'
-import dotenv from 'dotenv'
+import './config/env.js'
 
 import authRoutes from './routes/authRoutes.js'
 import medicineRoutes from './routes/medicineRoutes.js'
 import orderRoutes from './routes/orderRoutes.js'
+import adminRoutes from './routes/adminRoutes.js'
+import cartRoutes from './routes/cartRoutes.js'
 
 import connectDB from './config/database.js'
-
-dotenv.config()
 
 const REQUIRED_ENV_VARS = ['DATABASE_URL', 'JWT_SECRET']
 
@@ -103,6 +103,7 @@ app.use(
     },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
+    credentials: true,
   })
 )
 
@@ -151,6 +152,8 @@ app.get('/api/health', (req, res) => {
 app.use('/api/medicines', medicineRoutes)
 app.use('/api/auth', authRoutes)
 app.use('/api/orders', orderRoutes)
+app.use('/api/admin', adminRoutes)
+app.use('/api/cart', cartRoutes)
 
 // Vercel imports the app; local development starts its own listener.
 export default app

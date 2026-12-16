@@ -76,6 +76,24 @@ export async function createCustomerOrder({
   }
 
   return prisma.$transaction(async (tx) => {
+    const customer = await tx.user.findUnique({
+      where: { id: customerId },
+      select: { emailVerifiedAt: true, phoneVerifiedAt: true },
+    })
+    if (!customer) {
+      const error = new Error('Invalid customer account.')
+      error.statusCode = 401
+      throw error
+    }
+    if (!customer.emailVerifiedAt || !customer.phoneVerifiedAt) {
+      const error = new Error(
+        'Verify your email address and phone number before placing an order.',
+      )
+      error.statusCode = 403
+      error.code = 'VERIFICATION_REQUIRED'
+      throw error
+    }
+
     const medicineIds = [...quantities.keys()]
 
     const medicines = await tx.medicine.findMany({
@@ -311,7 +329,11 @@ export async function findAdminOrderById(orderId) {
   return formatAdminOrder(order)
 }
 
-export async function updateOrderStatusByAdmin(orderId, nextStatus) {
+export async function updateOrderStatusByAdmin(
+  orderId,
+  nextStatus,
+  prismaClient = prisma
+) {
   if (!VALID_ORDER_STATUSES.includes(nextStatus)) {
     const error = new Error(
       `Order status must be one of: ${VALID_ORDER_STATUSES.join(', ')}.`
@@ -320,7 +342,16 @@ export async function updateOrderStatusByAdmin(orderId, nextStatus) {
     throw error
   }
 
-  return prisma.$transaction(async (tx) => {
+  return prismaClient.$transaction(async (tx) => {
+    const lockedOrders = await tx.$queryRaw`
+      SELECT "id" FROM "Order" WHERE "id" = ${orderId} FOR UPDATE
+    `
+    if (lockedOrders.length === 0) {
+      const error = new Error('Order not found.')
+      error.statusCode = 404
+      throw error
+    }
+
     const existingOrder = await tx.order.findUnique({
       where: { id: orderId },
       include: {

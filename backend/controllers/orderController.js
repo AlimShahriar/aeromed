@@ -40,10 +40,13 @@ export async function createOrder(req, res) {
       order,
     })
   } catch (error) {
-    console.error('Order creation error:', error.message)
+    if (error.code !== 'VERIFICATION_REQUIRED') {
+      console.error('Order creation error:', error.message)
+    }
 
-    return res.status(400).json({
+    return res.status(error.statusCode || 400).json({
       message: error.message || 'Unable to place your order.',
+      ...(error.code ? { code: error.code } : {}),
     })
   }
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import {
   Plane,
   LayoutDashboard,
@@ -44,10 +44,10 @@ function formatCurrency(value) {
 }
 
 function Dashboard() {
-  const { user, logout } = useAuth()
+  const { user, logout, sessionWarning } = useAuth()
   const navigate = useNavigate()
 
-  const isAdmin = user?.role === 'admin'
+  const isAdmin = ['admin', 'super_admin'].includes(user?.role)
 
   const [orders, setOrders] = useState([])
   const [ordersLoading, setOrdersLoading] = useState(!isAdmin)
@@ -135,6 +135,10 @@ function Dashboard() {
   ]
 
   const recentOrders = orders.slice(0, 5)
+
+  if (isAdmin) {
+    return <Navigate to="/admin" replace />
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 flex">
@@ -265,6 +269,19 @@ function Dashboard() {
         </header>
 
         <div className="p-6 md:p-10 max-w-7xl mx-auto">
+          {sessionWarning && (
+            <p className="cart-storage-warning" role="status">
+              {sessionWarning}
+            </p>
+          )}
+          {!isAdmin && (!user?.emailVerified || !user?.phoneVerified) && (
+            <div className="mb-6 border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+              Verify your email and Bangladesh mobile number before placing an order.{' '}
+              <Link to="/profile" className="font-semibold underline">
+                Complete verification
+              </Link>
+            </div>
+          )}
           {/* Welcome */}
           <div className="mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
@@ -280,15 +297,12 @@ function Dashboard() {
             </div>
 
             {!isAdmin && (
-              <div className="flex md:hidden items-center gap-3 text-sm font-semibold">
-                <Link to="/orders" className="text-blue-600 hover:text-blue-700">
-                  My Orders
-                </Link>
-                <span className="text-slate-300">·</span>
-                <Link to="/profile" className="text-slate-600 hover:text-blue-600">
-                  My Profile
-                </Link>
-              </div>
+              <nav className="customer-mobile-actions" aria-label="Account actions">
+                <Link to="/orders">Orders</Link>
+                <Link to="/cart">Cart</Link>
+                <Link to="/profile">Profile</Link>
+                <button type="button" onClick={handleLogout}>Sign out</button>
+              </nav>
             )}
           </div>
 

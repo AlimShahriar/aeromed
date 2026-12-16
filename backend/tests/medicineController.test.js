@@ -2,9 +2,15 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   MAX_MEDICINE_PRICE,
+  getAdminInventory,
   updateMedicineInventory,
   validateInventoryUpdatePayload,
+  validateMedicinePayload,
 } from '../controllers/medicineController.js'
+import {
+  findPublicMedicineById,
+  listMedicineCategories,
+} from '../services/medicineService.js'
 
 function createMockRes() {
   return {
@@ -97,6 +103,51 @@ describe('validateInventoryUpdatePayload', () => {
   })
 })
 
+describe('validateMedicinePayload', () => {
+  it('accepts actual medicine details and refuses system-controlled fields', () => {
+    assert.deepEqual(
+      validateMedicinePayload({
+        name: 'Paracetamol',
+        genericName: 'Paracetamol',
+        category: 'Pain relief',
+        price: 12.5,
+        stockQuantity: 8,
+        isActive: true,
+      }),
+      {
+        data: {
+          name: 'Paracetamol',
+          genericName: 'Paracetamol',
+          category: 'Pain relief',
+          price: 12.5,
+          stockQuantity: 8,
+          isActive: true,
+        },
+      }
+    )
+
+    assert.equal(
+      validateMedicinePayload({
+        name: 'Paracetamol',
+        genericName: 'Paracetamol',
+        source: 'untrusted',
+      }).error,
+      'Field "source" cannot be updated here.'
+    )
+  })
+
+  it('requires medicine names and validates partial edits', () => {
+    assert.equal(
+      validateMedicinePayload({ category: 'Pain relief' }).error,
+      'Medicine name and generic name are required.'
+    )
+    assert.deepEqual(
+      validateMedicinePayload({ isActive: false }, { partial: true }),
+      { data: { isActive: false } }
+    )
+  })
+})
+
 describe('updateMedicineInventory controller validation', () => {
   it('returns HTTP 400 when price exceeds MAX_MEDICINE_PRICE', async () => {
     const req = {
@@ -125,5 +176,69 @@ describe('updateMedicineInventory controller validation', () => {
       res.body.message,
       'Field "requiresPrescription" cannot be updated here.'
     )
+  })
+})
+
+describe('getAdminInventory controller filters', () => {
+  it('rejects unknown inventory status filters', async () => {
+    const req = {
+      query: { status: 'super-admin-only' },
+    }
+    const res = createMockRes()
+
+    await getAdminInventory(req, res)
+
+    assert.equal(res.statusCode, 400)
+    assert.equal(res.body.message, 'Invalid inventory status filter.')
+  })
+})
+
+describe('public medicine details and categories', () => {
+  it('returns only active medicine details and normalizes database prices', async () => {
+    let query
+    const result = await findPublicMedicineById('medicine-1', {
+      medicine: {
+        findFirst: async (args) => {
+          query = args
+          return {
+            id: 'medicine-1',
+            name: 'Paracetamol',
+            price: { toString: () => '12.50' },
+            sourceMrp: null,
+          }
+        },
+      },
+    })
+
+    assert.deepEqual(query, {
+      where: { id: 'medicine-1', isActive: true },
+    })
+    assert.equal(result._id, 'medicine-1')
+    assert.equal(result.price, 12.5)
+    assert.equal(result.sourceMrp, null)
+  })
+
+  it('returns distinct active categories from the database', async () => {
+    let query
+    const categories = await listMedicineCategories({
+      medicine: {
+        findMany: async (args) => {
+          query = args
+          return [
+            { category: 'Allergy' },
+            { category: 'Pain Relief' },
+            { category: '' },
+          ]
+        },
+      },
+    })
+
+    assert.deepEqual(query, {
+      where: { isActive: true },
+      select: { category: true },
+      distinct: ['category'],
+      orderBy: { category: 'asc' },
+    })
+    assert.deepEqual(categories, ['Allergy', 'Pain Relief'])
   })
 })

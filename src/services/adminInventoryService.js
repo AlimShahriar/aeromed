@@ -1,16 +1,12 @@
 
 const API_URL = '/api/medicines'
 
-const getToken = () => localStorage.getItem('aeromedToken')
-
 async function apiRequest(url, options = {}) {
-  const token = getToken()
-
   const response = await fetch(url, {
     ...options,
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
       ...options.headers,
     },
   })
@@ -31,11 +27,17 @@ async function apiRequest(url, options = {}) {
   return data
 }
 
-export async function getAdminInventory(query = '', limit = 20, offset = 0) {
+export async function getAdminInventory(
+  query = '',
+  limit = 20,
+  offset = 0,
+  status = 'all'
+) {
   const params = new URLSearchParams({
     q: query,
     limit: String(limit),
     offset: String(offset),
+    status,
   })
 
   return apiRequest(`${API_URL}/admin/inventory?${params}`)
@@ -43,6 +45,20 @@ export async function getAdminInventory(query = '', limit = 20, offset = 0) {
 
 export async function updateMedicineInventory(id, updates) {
   return apiRequest(`${API_URL}/${id}/inventory`, {
+    method: 'PATCH',
+    body: JSON.stringify(updates),
+  })
+}
+
+export async function createMedicine(medicine) {
+  return apiRequest(`${API_URL}/admin`, {
+    method: 'POST',
+    body: JSON.stringify(medicine),
+  })
+}
+
+export async function updateMedicine(id, updates) {
+  return apiRequest(`${API_URL}/admin/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     body: JSON.stringify(updates),
   })

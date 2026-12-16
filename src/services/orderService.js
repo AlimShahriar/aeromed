@@ -1,19 +1,11 @@
 const API_URL = '/api/orders'
 
-const getToken = () => localStorage.getItem('aeromedToken')
-
 async function apiRequest(url, options = {}) {
-  const token = getToken()
-
-  if (!token) {
-    throw new Error('Please log in to continue.')
-  }
-
   const response = await fetch(url, {
     ...options,
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
       ...options.headers,
     },
   })
@@ -26,7 +18,12 @@ async function apiRequest(url, options = {}) {
   }
 
   if (!response.ok) {
-    throw new Error(data.message || 'Unable to complete the order request.')
+    const error = new Error(
+      data.message || 'Unable to complete the order request.'
+    )
+    error.status = response.status
+    error.code = data.code
+    throw error
   }
 
   return data
