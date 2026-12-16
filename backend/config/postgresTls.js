@@ -25,3 +25,17 @@ export function getPostgresSslOptions(
     ...(ca ? { ca } : {}),
   }
 }
+
+export function getPostgresConnectionString(connectionString) {
+  if (!connectionString) return connectionString
+
+  const url = new URL(connectionString)
+  // node-postgres reparses ssl* URL parameters after options, replacing this trusted CA.
+  for (const key of [...url.searchParams.keys()]) {
+    if (key.toLowerCase().startsWith('ssl')) {
+      url.searchParams.delete(key)
+    }
+  }
+
+  return url.toString()
+}
