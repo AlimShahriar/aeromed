@@ -11,10 +11,7 @@ import {
   readCookie,
   setSessionCookies,
 } from '../services/authToken.js'
-import {
-  normalizeBangladeshPhone,
-  sendEmailVerificationForUser,
-} from '../services/accountVerificationService.js'
+import { normalizeBangladeshPhone } from '../services/accountVerificationService.js'
 
 export async function issueSession(res, user) {
   const session = await prisma.authSession.create({
@@ -123,19 +120,8 @@ export const registerUser = async (req, res) => {
 
     await issueSession(res, user)
 
-    let verificationEmailAccepted = true
-    try {
-      await sendEmailVerificationForUser(user)
-    } catch (error) {
-      if (error.code !== 'EMAIL_DELIVERY_FAILED') throw error
-      verificationEmailAccepted = false
-    }
-
     return res.status(201).json({
-      message: verificationEmailAccepted
-        ? 'Account created. A verification email request was accepted; check your inbox.'
-        : 'Account created, but the verification email request failed. Request another from your profile.',
-      verificationEmailAccepted,
+      message: 'Account created.',
       user: publicUser(user),
     })
   } catch (error) {

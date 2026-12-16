@@ -274,9 +274,9 @@ function Dashboard() {
               {sessionWarning}
             </p>
           )}
-          {!isAdmin && (!user?.emailVerified || !user?.phoneVerified) && (
+          {!isAdmin && !user?.phoneVerified && (
             <div className="mb-6 border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-              Verify your email and Bangladesh mobile number before placing an order.{' '}
+              Verify your Bangladesh mobile number before placing an order.{' '}
               <Link to="/profile" className="font-semibold underline">
                 Complete verification
               </Link>

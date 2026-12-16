@@ -91,7 +91,7 @@ function Cart() {
       return
     }
 
-    if (!user.emailVerified || !user.phoneVerified) {
+    if (!user.phoneVerified) {
       setVerificationRequired(true)
       setVerificationOpen(true)
       return
@@ -144,7 +144,7 @@ function Cart() {
 
   function updateVerifiedUser(updatedUser) {
     setAuth({ user: updatedUser })
-    if (updatedUser.emailVerified && updatedUser.phoneVerified) {
+    if (updatedUser.phoneVerified) {
       setVerificationRequired(false)
       setError('')
     }

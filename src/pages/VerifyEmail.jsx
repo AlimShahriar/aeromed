@@ -117,7 +117,8 @@ function VerifyEmail() {
         {error && <p className="verification-error" role="alert">{error}</p>}
         {error && (
           <p className="verification-help">
-            Sign in to your account to request a new verification email.
+            Email verification is not required for customer accounts right now.
+            You can continue and sign in.
           </p>
         )}
         {!loading && (

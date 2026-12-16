@@ -15,7 +15,6 @@ import {
   generateToken,
   hashToken,
 } from '../services/authToken.js'
-import { hashVerificationToken } from '../services/accountVerificationService.js'
 
 const originalEnv = {
   JWT_SECRET: process.env.JWT_SECRET,
@@ -79,8 +78,8 @@ after(() => {
   }
 })
 
-describe('registration and login verification behavior', () => {
-  it('creates an unverified account, sends a hashed-token email, and keeps login available', async (t) => {
+describe('registration and login without email verification', () => {
+  it('creates an immediately usable account without sending a verification email', async (t) => {
     const cleanups = []
     t.after(() => cleanups.reverse().forEach((cleanup) => cleanup()))
     process.env.RESEND_API_KEY = 'test-resend-key'
@@ -88,8 +87,7 @@ describe('registration and login verification behavior', () => {
     process.env.APP_URL = 'http://localhost:5173'
 
     let createdUser
-    let verificationData
-    let emailPayload
+    let verificationEmailSent = false
     stub(prisma.user, 'findUnique', async () => null, cleanups)
     stub(prisma.user, 'findFirst', async () => null, cleanups)
     stub(
@@ -101,22 +99,13 @@ describe('registration and login verification behavior', () => {
       },
       cleanups,
     )
-    stub(
-      prisma.user,
-      'updateMany',
-      async ({ data }) => {
-        verificationData = data
-        return { count: 1 }
-      },
-      cleanups,
-    )
     stub(prisma.authSession, 'create', async () => ({ id: 'session-new' }), cleanups)
     stub(prisma.authSession, 'update', async () => ({}), cleanups)
     stub(
       globalThis,
       'fetch',
-      async (_url, options) => {
-        emailPayload = JSON.parse(options.body)
+      async () => {
+        verificationEmailSent = true
         return { ok: true }
       },
       cleanups,
@@ -134,17 +123,15 @@ describe('registration and login verification behavior', () => {
     }, res)
 
     assert.equal(res.statusCode, 201)
-    assert.equal(res.body.verificationEmailAccepted, true)
+    assert.equal(res.body.message, 'Account created.')
+    assert.equal('verificationEmailAccepted' in res.body, false)
     assert.equal(res.body.user.emailVerified, false)
     assert.equal(res.body.user.phoneVerified, false)
     assert.equal('password' in res.body.user, false)
-    assert.equal(JSON.stringify(res.body).includes(verificationData.emailVerificationTokenHash), false)
+    assert.equal(verificationEmailSent, false)
     assert.equal(createdUser.phoneNormalized, '+8801712345678')
-    assert.equal(verificationData.emailVerificationTokenHash.length, 64)
-    const verificationUrl = emailPayload.text.match(/https?:\/\/\S+/)?.[0]
-    assert.ok(verificationUrl)
-    const token = new URL(verificationUrl).searchParams.get('token')
-    assert.equal(hashVerificationToken(token), verificationData.emailVerificationTokenHash)
+    assert.equal(createdUser.emailVerifiedAt, null)
+    assert.equal(await bcrypt.compare('a-strong-password', createdUser.password), true)
     assert.match(res.headers['Set-Cookie'][0], /HttpOnly/)
     const accessCookie = res.headers['Set-Cookie'][0].split(';', 1)[0]
     const accessToken = decodeURIComponent(accessCookie.slice(accessCookie.indexOf('=') + 1))

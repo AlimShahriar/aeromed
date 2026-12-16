@@ -430,4 +430,29 @@ describe('checkout verification gate', () => {
     )
     assert.equal(medicineRead, false)
   })
+
+  it('allows checkout when phone is verified without email verification', async (t) => {
+    const cleanups = []
+    t.after(() => cleanups.reverse().forEach((cleanup) => cleanup()))
+    let medicineRead = false
+    stub(
+      prisma,
+      '$transaction',
+      async (callback) => callback({
+        user: { findUnique: async () => ({ emailVerifiedAt: null, phoneVerifiedAt: new Date() }) },
+        medicine: { findMany: async () => { medicineRead = true; return [] } },
+      }),
+      cleanups,
+    )
+
+    await assert.rejects(
+      createCustomerOrder({
+        customerId: 'unverified-email-user',
+        items: [{ medicineId: 'medicine-1', quantity: 1 }],
+        deliveryAddress: 'Dhaka',
+      }),
+      /One or more medicines are unavailable/,
+    )
+    assert.equal(medicineRead, true)
+  })
 })
